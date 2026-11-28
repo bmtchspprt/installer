@@ -1,4 +1,4 @@
-<!-- Version 10 — BST Installer App -->
+<!-- Version 12 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -155,12 +155,12 @@ td.thumb{width:62px;padding:4px 6px 4px 0}
 .devfig svg{display:block;width:100%;height:auto;margin:6px 0}
 /* wire IDs + key */
 .wid{display:inline-block;min-width:34px;text-align:center;font:800 11px/1 ui-monospace,Menlo,Consolas,monospace;background:#14202e;color:#fff;border-radius:6px;padding:4px 5px;margin-right:6px;vertical-align:1px}
-.wirekey{position:sticky;bottom:calc(84px + var(--safe-b));z-index:15;margin-top:14px;background:#fff;border:2px solid var(--ink);border-radius:14px;box-shadow:0 6px 22px rgba(0,0,0,.18)}
+.wirekey{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
 .wirekey summary{list-style:none;cursor:pointer;padding:11px 14px;font-weight:800;display:flex;justify-content:space-between;align-items:center}
 .wirekey summary::-webkit-details-marker{display:none}
 .wirekey summary::after{content:"▴ open";font-weight:700;color:var(--mute);font-size:13px}
 .wirekey[open] summary::after{content:"▾ close"}
-.wirekey .rows{padding:0 14px 12px;max-height:46vh;overflow:auto}
+.wirekey .rows{padding:0 14px 12px}
 .wirekey .kr{display:grid;grid-template-columns:56px 1fr;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .wirekey .kc{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:14px}
 .wirekey .kc span{display:inline-flex;align-items:center;gap:5px}
@@ -386,7 +386,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "10"
+  APP_VERSION: "12"
 };
 
 /* =========================================================
@@ -809,7 +809,7 @@ function rWires(){
 const BANK_OF   = {pwr:"o", gnd:"g", rs_a:"b", rs_b:"w"};
 const BANK_NAME = {o:"Red bank (Power)", g:"Black bank (Ground)", b:"Blue bank (485+)", w:"Gray bank (485−)"};
 const BANK_SHORT= {o:"Red · Power", g:"Black · Ground", b:"Blue · 485+", w:"Gray · 485−"};
-const TC_SENSOR_SLOTS = ["B1","B2","B3","T3"];          // top 1 = PSDC, top 2 = LTX
+const TC_SENSOR_SLOTS = ["T1","T2","T3","B3"];          // sensors on top; bottom 1 = PSDC, bottom 2 = LTX
 const NCR_TERM = {pwr:"1", gnd:"2", rs_a:"3", rs_b:"4"};
 const NCR_TERM_LBL = {1:"1 (+)", 2:"2 (−)", 3:"3 D0(+)", 4:"4 D1(−)"};
 const isModbusish = p => ["cncr_modbus","ncr_modbus","smartbob"].includes(p.sku);
@@ -825,15 +825,15 @@ function connections(){
     wires:[Wr("L","Line (hot)","L","L","black","ac"),Wr("N","Neutral","N","N","white","ac")],
     note:"Power OFF and locked out before wiring. Follow local electrical code."});
   if(psdc && tc) C.push({id:"ps_tc",title:"PSDC to TC-100",from:"PSDC",fromDev:"psdc",to:"TC-100",toDev:"tc",
-    wires:[Wr("pV","+V","o:T1",BANK_NAME.o+" · top 1",cab("psdc","pwr"),"pwr",BANK_SHORT.o),
-           Wr("mV","−V","g:T1",BANK_NAME.g+" · top 1",cab("psdc","gnd"),"gnd",BANK_SHORT.g)]});
+    wires:[Wr("pV","+V","o:B1",BANK_NAME.o+" · bottom 1",cab("psdc","pwr"),"pwr",BANK_SHORT.o),
+           Wr("mV","−V","g:B1",BANK_NAME.g+" · bottom 1",cab("psdc","gnd"),"gnd",BANK_SHORT.g)]});
   else if(psdc && ltx) C.push({id:"ps_ltx",title:"PSDC to LTX",from:"PSDC",fromDev:"psdc",to:"LTX-100",toDev:"ltx",
     wires:[Wr("pV","+V","pwr0","DC In",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pwr1","GND",cab("psdc","gnd"),"gnd")]});
   if(tc && ltx){
     const roles=anyModbus?["pwr","gnd","rs_a","rs_b"]:["pwr","gnd"];
     const to={pwr:["pwr0","DC In"],gnd:["pwr1","GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"]};
     C.push({id:"tc_ltx",title:"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",tbd:true,
-      wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":T2",BANK_NAME[BANK_OF[r]]+" · top 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
+      wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
       note:"Confirm: the LTX is powered from the TC-100 (DC In / GND). It can also use its 9–30V barrel jack."});
   }
   [["c100","C-100 display"],["c50","C50"],["chiyu_bf430","Chiyu BF-430"],["bintrac_ind","BinTrac indicator"],["bintrac_sum","Summing box"]]
@@ -1078,11 +1078,8 @@ function deviceCards(){
       if(p.family==="ncr") fig=figNCR(T, p.proto==="modbus"?"modbus":"loop");
       else if(p.family==="cncr") fig=figPigtail(T, sensorRoles(s.sku), "CNCR");
       else fig=`<div style="text-align:center">${prodPic(p,"thumbpic")}<p class="muted">Terminal drawing coming soon.</p></div>`; }
-    const rows=Object.entries(T);
     return `<div class="card devfig"><h3>${title}${sub?` <span class="muted" style="font-weight:400">· ${sub}</span>`:""}</h3>${fig}
-      ${rows.length?`<table class="t"><thead><tr><th>Terminal</th><th>Wire</th><th>Goes to</th></tr></thead><tbody>
-      ${rows.map(([k,t])=>`<tr><td><span class="wid">${esc(t.id||"")}</span>${esc(t.lbl)}</td><td style="white-space:nowrap">${t.color?sw(t.color)+" "+esc(t.color):'<span class="muted">not set</span>'}</td><td>${esc(t.to)}</td></tr>`).join("")}</tbody></table>`
-      :`<p class="muted">No wires land here yet.</p>`}</div>`;
+      ${Object.keys(T).length?"":`<p class="muted">No wires land here yet.</p>`}</div>`;
   }).join("");
 }
 
@@ -1106,14 +1103,14 @@ function rBench(){
   <h2>Power & bench setup</h2>
   <div class="callout"><b>Bench it first.</b> Lay every part out on a bench, wire it with short leads, and get every sensor reading <b>before</b> anything goes up on the bin.</div>
   <div class="card"><h3>Safety</h3>${chk("pw_off","AC power is OFF and locked out while you wire.")}</div>
-  <details class="card"><summary><b>System overview &amp; where wires land</b><span class="muted">tap to open</span></summary>
+  <h3 style="margin:18px 2px 8px">Terminals on each device</h3>
+  ${deviceCards() || `<div class="callout warn">Add items on the order step to see the terminals.</div>`}
+  <details class="card" style="margin-top:16px"><summary><b>System overview &amp; where wires land</b><span class="muted">tap to open</span></summary>
     <div class="diagram" style="margin-top:10px">${wireDiagramSVG()}</div>${LEGEND}
     ${dev.map(([name,rows])=>`<h4 style="margin:14px 0 4px">${esc(name)}</h4><table class="t"><thead><tr><th>Terminal</th><th>Wire</th><th>Goes to</th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td>${esc(r.t)}</td><td style="white-space:nowrap">${r.color?sw(r.color)+" "+esc(r.color):'<span class="muted">not set</span>'}</td><td>${esc(r.to)}</td></tr>`).join("")}</tbody></table>`).join("")
       || `<p class="muted">Add items on the order step to see landings.</p>`}
   </details>
-  <h3 style="margin:18px 2px 8px">Terminals on each device</h3>
-  ${deviceCards() || `<div class="callout warn">Add items on the order step to see the terminals.</div>`}
   ${wireKey()}`;
 }
 
@@ -1200,10 +1197,131 @@ function rInstall(){
   const base=rPlace().replace("<h2>Where to mount the sensor</h2>","<h2>Install on the bins</h2>").replace('<p class="sub">On the bin roof, in the green ring.</p>','<p class="sub">Mount each sensor on its bin roof, in the green ring.</p>');
   return base+`
   <div class="card"><h3>Want a step-by-step illustration?</h3>
-    <p class="muted" style="margin:0 0 10px">One screen per item: mount it, run its cable, land its wires. Swipe up for the next one.</p>
-    <button class="btn primary" style="width:100%" id="walkBtn">${S.checks.walk_done?"✓ Reviewed — show it again":"Show me step by step"}</button>
+    <p class="muted" style="margin:0 0 10px">Every product on one drawing, with each wire connected and labelled.</p>
+    <button class="btn primary" style="width:100%" id="walkBtn">${S.checks.walk_done?"✓ Reviewed — show it again":"Show me the whole install"}</button>
   </div>`;
 }
+/* ---------- Whole install on one drawing: every product, every wire, labelled ---------- */
+function ltxKeys(m){
+  const k=[["pwr0","DC In","Power"],["pwr1","GND","Power"],["pwr2","SHLD","Power"]];
+  [1,2].forEach(n=>[["0","DC Out"],["1","B−"],["2","A+"],["3","GND"],["4","SHLD"]].forEach(([i,l])=>k.push([`r${n}_${i}`,l,`RS-485 ${n}`])));
+  if(m==="ltx-hart") [1,2].forEach(c=>k.push([`c${c}_dc`,"DC OUT",`HART ${c}`],[`c${c}_sig`,"SIGNAL",`HART ${c}`]));
+  if(m==="ltx-4-20") [1,2].forEach(c=>[1,2,3,4].forEach(n=>k.push([`c${c}_out${n}`,`OUT ${n}`,`4-20 card ${c}`],[`c${c}_in${n}`,`IN ${n}`,`4-20 card ${c}`])));
+  k.push(["sh_0","SHLD","Shield"],["sh_1","SHLD","Shield"]);
+  return k;
+}
+function systemSVG(){
+  const C=connections(), tc=has("tc100"), ltx=has("ltx"), psdc=has("psdc");
+  const Wd=Math.max(400, ltx?ltxKeys(ltxPartId()).length*15+32:0), P={}; let g="", y=8;
+  const term=(x,y,fill="#c3c8cd")=>`<rect x="${x-6}" y="${y-8}" width="12" height="16" rx="2" fill="${fill}" stroke="#555"/><rect x="${x-4}" y="${y-5}" width="8" height="4" rx="1" fill="#ef7d32"/>`;
+  const vtxt=(x,y,t,c)=>`<text transform="translate(${x+3},${y}) rotate(-90)" text-anchor="end" font-size="7.5" font-weight="700" fill="${c}">${t}</text>`;
+  const sens=C.filter(c=>c.sensor);
+  // ---------- 1. sensors (terminals on the bottom edge, wires go down) ----------
+  const per=Math.min(4,Math.max(1,sens.length)), cw=(Wd-12)/per;
+  sens.forEach((c,i)=>{ const col=i%per, row=Math.floor(i/per), x=6+col*cw+3, w=cw-6, sy=y+row*118, s_=S.sensors.find(z=>z.id===c.id);
+    const keys=c.wires.length?c.wires.map(wr=>[wr.fk,wr.a]):sensorRoles(s_.sku).map(r=>[sKey(s_,r),sLbl(s_,r)]);
+    const pic=P_(s_);
+    g+=`<rect x="${x}" y="${sy}" width="${w}" height="104" rx="9" fill="#f2f3f5" stroke="#14202e" stroke-width="1.8"/>
+      <text x="${x+w/2}" y="${sy+14}" text-anchor="middle" font-size="9.5" font-weight="800">${esc(trunc(s_.vessel||("Sensor "+(i+1)),18))}</text>
+      ${pic?`<g transform="translate(${x+w/2-15},${sy+19}) scale(.27)">${DEFS}${pic}</g>`:""}`;
+    const sp=Math.min(26,(w-10)/Math.max(1,keys.length)), x0=x+w/2-sp*(keys.length-1)/2;
+    keys.forEach(([k,l],jj)=>{ const tx=x0+sp*jj;
+      g+=term(tx,sy+90,"#fff")+`<text x="${tx}" y="${sy+77}" text-anchor="middle" font-size="7" font-weight="700">${esc(String(l).replace(/ wire$/,"").replace(/ D[01]\(.\)/,"").replace(/ \(([+−-])\)/,"$1"))}</text>`;
+      P[`${c.id}|${k}`]=[tx,sy+98,1]; });
+  });
+  y+= sens.length ? Math.ceil(sens.length/per)*118 - 14 : 0;
+
+  // wire list by region
+  const W1=[], W2=[];
+  C.forEach(c=>c.wires.forEach((w,j)=>{ if(w.purpose==="ac") return; const ent={c,w,j}; (c.sensor?W1:W2).push(ent); }));
+  const LANE=7;
+  // ---------- 2. lanes for sensor wires ----------
+  const r1Top=y+40, r1H=W1.length*LANE+18; y=r1Top+r1H;
+  // ---------- 3. TC-100 (small, labelled) + PSDC beside it ----------
+  if(tc){ const tw=216, th=64, x=64, bw=tw/4;
+    const banks=[["g","#2f3133","#fff","Ground"],["o","#c62828","#fff","Power"],["b","#1f5fd6","#fff","485+"],["w","#c9cdd1","#14202e","485−"]];
+    g+=`<rect x="${x-36}" y="${y-8}" width="${tw+46}" height="${th+16}" rx="8" fill="#cfd3d7" stroke="#6b7277" stroke-width="1.5"/>
+        <text transform="translate(${x-14},${y+th/2}) rotate(-90)" text-anchor="middle" font-size="11" font-weight="900">TC-100</text>`;
+    banks.forEach(([id,fill,tx,name],b)=>{ const bx=x+b*bw;
+      g+=`<rect x="${bx}" y="${y}" width="${bw}" height="${th}" fill="${fill}" stroke="#111" stroke-width="1.4"/>
+          <text x="${bx+bw/2}" y="${y+th/2+3.5}" text-anchor="middle" font-size="9.5" font-weight="800" fill="${tx}">${name}</text>`;
+      for(let i=0;i<3;i++){ const cx=bx+bw*(0.2+0.3*i);
+        g+=`<circle cx="${cx}" cy="${y+9}" r="4.5" fill="#0d0d0d" stroke="#777"/><circle cx="${cx}" cy="${y+th-9}" r="4.5" fill="#0d0d0d" stroke="#777"/>`;
+        P[`tc|${id}:T${i+1}`]=[cx,y+4,-1]; P[`tc|${id}:B${i+1}`]=[cx,y+th-4,1]; } });
+    if(psdc){ const px=286, py=y-6, pw=86, ph=76;
+      g+=psdcBlock(px,py,pw,ph);
+      P["psdc|mV"]=[px+34,py+ph,1]; P["psdc|pV"]=[px+58,py+ph,1]; P["psdc|N"]=[px+pw-4,py+18,0]; P["psdc|L"]=[px+pw-4,py+36,0]; }
+    y+=th+8;
+  } else if(psdc){ const px=14, py=y, pw=86, ph=76;
+    g+=psdcBlock(px,py,pw,ph);
+    P["psdc|mV"]=[px+34,py+ph,1]; P["psdc|pV"]=[px+58,py+ph,1]; P["psdc|N"]=[px+pw-4,py+18,0]; P["psdc|L"]=[px+pw-4,py+36,0];
+    y+=ph;
+  }
+  // ---------- 4. lanes for TC / PSDC → LTX ----------
+  const r2Top=y+16, r2H=W2.length*LANE+20; y=r2Top+r2H;
+  // ---------- 5. LTX (terminals on top, wires come down into them) ----------
+  if(ltx){ const m=ltxPartId(), x=8, w=Wd-16;
+    const keys=ltxKeys(m);
+    const sp=Math.min(30,(w-16)/keys.length), ty=y+16, h=112;
+    g+=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="#c62828" stroke="#7f1212" stroke-width="2"/>
+        <text x="${x+12}" y="${y+h-9}" font-size="13" font-weight="900" fill="#fff">LTX-100</text>
+        <text x="${x+w-10}" y="${y+h-9}" text-anchor="end" font-size="9" font-weight="700" fill="#fff">${m==="ltx-hart"?"HART expansion cards":m==="ltx-4-20"?"4-20 mA expansion cards":"No expansion cards"}</text>`;
+    let grp=null, gx0=0;
+    const closeGrp=(xe)=>{ if(!grp) return; g+=`<rect x="${gx0-sp/2+1}" y="${ty-12}" width="${xe-gx0+sp-2}" height="66" rx="4" fill="none" stroke="#ffffff88"/>
+        <text x="${(gx0+xe)/2}" y="${ty+66}" text-anchor="middle" font-size="7.5" font-weight="800" fill="#fff">${grp}</text>`; };
+    let last=0;
+    keys.forEach(([k,l,gname],i)=>{ const tx=x+8+sp*i+sp/2;
+      if(gname!==grp){ closeGrp(last); grp=gname; gx0=tx; }
+      g+=term(tx,ty)+vtxt(tx,ty+12,l,"#fff"); P["ltx|"+k]=[tx,ty-8,-1]; last=tx; });
+    closeGrp(last);
+    y+=h+8;
+  }
+  // ---------- wires: straight runs on their own lanes ----------
+  const orth=(a,ly,b,r=4)=>{
+    if(Math.abs(a[0]-b[0])<1) return `M${a[0]},${a[1]} V${b[1]}`;
+    const sx=Math.sign(b[0]-a[0]), sa=Math.sign(ly-a[1])||1, sb=Math.sign(b[1]-ly)||1;
+    return `M${a[0]},${a[1]} V${ly-sa*r} Q${a[0]},${ly} ${a[0]+sx*r},${ly} H${b[0]-sx*r} Q${b[0]},${ly} ${b[0]},${ly+sb*r} V${b[1]}`; };
+  let wg="", tg=""; const placed=[];
+  const draw=(list,top,rev)=>{
+    // order lanes so wires that travel furthest sit on the outside: fewer crossings
+    const ents=list.map(e=>{ const a=P[`${e.c.fromDev}|${e.w.fk}`], b=P[`${e.c.toDev}|${e.w.tk}`]; return a&&b?{...e,a,b}:null; }).filter(Boolean)
+      .map(e=>{ const [up,dn]=e.a[1]<e.b[1]?[e.a,e.b]:[e.b,e.a]; return {...e,up,dn}; });
+    ents.sort((p,q)=> rev ? (p.dn[0]-p.up[0])-(q.dn[0]-q.up[0]) : (q.dn[0]-q.up[0])-(p.dn[0]-p.up[0]));
+    // count crossings for a lane order (index 0 = top lane), then improve it by moving one wire at a time
+    const inSpan=(x,e)=>x>Math.min(e.up[0],e.dn[0])+.5 && x<Math.max(e.up[0],e.dn[0])-.5;
+    const cost=o=>{ let c=0; for(let i=0;i<o.length;i++) for(let k=0;k<o.length;k++){ if(i===k) continue; const p=o[i], q=o[k];
+      if(k<i && inSpan(p.up[0],q)) c++;            // q's run sits above p's lane and cuts p's drop
+      if(k>i && inSpan(p.dn[0],q)) c++; }           // q's run sits below and cuts p's rise
+      return c; };
+    let best=ents.slice(), bc=cost(best);
+    for(let pass=0;pass<6;pass++){ let improved=false;
+      for(let i=0;i<best.length;i++) for(let k=0;k<best.length;k++){ if(i===k) continue;
+        const t=best.slice(); const [e]=t.splice(i,1); t.splice(k,0,e); const c=cost(t); if(c<bc){ best=t; bc=c; improved=true; } }
+      if(!improved) break; }
+    best.forEach((e,i)=>{ const ly=top+10+i*LANE, d=orth(e.up,ly,e.dn), st=wireStroke(e.w.color)||"#cfd6de";
+      wg+=`<path d="${d}" fill="none" stroke="#0006" stroke-width="4.6" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${st}" stroke-width="2.8" stroke-linejoin="round" ${e.w.color?"":'stroke-dasharray="4 3"'}/>`;
+      // tag on the vertical drop at the upper end, staggered so neighbours don't touch
+      const id=wireId(e.w), dir=e.up[2]>0?1:-1, tw_=id.length*6.6+10;
+      let ty=e.up[1]+dir*12;
+      while(placed.some(p=>Math.abs(p[0]-e.up[0])<(p[2]+tw_)/2+2 && Math.abs(p[1]-ty)<18)) ty+=dir*17;
+      placed.push([e.up[0],ty,tw_]); tg+=tag(e.up[0], ty, id); });
+  };
+  draw(W1,r1Top,false); draw(W2,r2Top,true);
+  if(psdc){ [["psdc|N","N","white"],["psdc|L","L","black"]].forEach(([k,id,c],i)=>{ const p=P[k]; if(!p) return;
+    const x1=Math.min(p[0]+30,Wd-14); wg+=lead(p[0],p[1],x1,p[1],c); tg+=tag(x1,p[1],id); }); }
+  return `<svg viewBox="0 0 ${Wd} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial">${g}${wg}${tg}</svg>`;
+}
+function psdcBlock(x,y,w,h){
+  const t=(cx,cy)=>`<rect x="${cx-6}" y="${cy-8}" width="12" height="16" rx="2" fill="#fff" stroke="#555"/><rect x="${cx-4}" y="${cy-5}" width="8" height="4" rx="1" fill="#ef7d32"/>`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="#eef0f2" stroke="#14202e" stroke-width="1.8"/>
+    <rect x="${x+w-16}" y="${y+12}" width="12" height="12" rx="2" fill="#fff" stroke="#555"/><rect x="${x+w-16}" y="${y+30}" width="12" height="12" rx="2" fill="#fff" stroke="#555"/>
+    <text x="${x+w-20}" y="${y+21}" text-anchor="end" font-size="8" font-weight="800">N</text><text x="${x+w-20}" y="${y+39}" text-anchor="end" font-size="8" font-weight="800">L</text>
+    <text x="${x+30}" y="${y+30}" text-anchor="middle" font-size="12" font-weight="900">PSDC</text>
+    <text x="${x+34}" y="${y+h-20}" text-anchor="middle" font-size="8" font-weight="800">−V</text><text x="${x+58}" y="${y+h-20}" text-anchor="middle" font-size="8" font-weight="800">+V</text>
+    ${t(x+34,y+h-8)}${t(x+58,y+h-8)}`;
+}
+const P_ = s => { const p=P[s.sku]; const id=p.part==="ltx"?null:p.part; return id&&HAVE_PARTS&&BST_PARTS[id]?BST_PARTS[id].draw():""; };
+
 function walkSlides(){
   const sl=[], C=connections();
   const items=PRODUCTS.filter(p=>q(p.sku)).map(p=>`${q(p.sku)}× ${p.name} ${p.variant}`);
@@ -1222,19 +1340,19 @@ function walkSlides(){
 }
 let walkIO=null;
 function openWalk(){
-  const sl=walkSlides(), box=document.getElementById("walkScroll");
-  box.innerHTML=sl.map((x,i)=>`<section class="slide" data-n="${i+1}">
-    <div class="kicker">${x.k} · ${i+1} of ${sl.length}</div><h2>${x.t}</h2>
-    ${x.pic?`<div class="pic">${x.pic}</div>`:`<div class="pic"></div>`}
-    <div>${x.body}</div>
-    ${i<sl.length-1?`<div class="hint">Swipe up for the next step ↑</div>`:""}</section>`).join("");
+  const box=document.getElementById("walkScroll"), C=connections();
+  document.getElementById("walkTitle").textContent="Whole install"; document.getElementById("walkCount").textContent="";
+  const ids=[...new Set(C.flatMap(c=>c.wires.map(wireId)))];
+  box.innerHTML=`<div style="max-width:560px;margin:0 auto;padding:14px">
+    <p class="muted" style="margin:0 0 8px">Every product and wire for this install. Pinch to zoom.</p>
+    <div class="card" style="padding:6px">${systemSVG()}</div>
+    <div class="card"><b>Wire IDs</b><div style="margin-top:6px">${ids.map(id=>`<div style="padding:3px 0"><span class="wid">${id}</span>${WIRE_ID_MEANING[id]||""}</div>`).join("")}</div></div>
+    <div class="card"><b>Mounting</b><ul style="margin:6px 0 0;padding-left:20px"><li>1/3 to 1/2 of the way from the sidewall to the center</li><li>Away from fill streams</li><li>Clear of ladders, braces and other structures</li></ul></div>
+    <button class="btn primary" style="width:100%;margin:6px 0 24px" id="walkDone">Done — everything is installed</button></div>`;
+  box.style.scrollSnapType="none";
   document.getElementById("walk").classList.remove("hidden"); document.body.style.overflow="hidden"; box.scrollTop=0;
-  const cnt=document.getElementById("walkCount"); cnt.textContent=`1 / ${sl.length}`;
-  if(walkIO) walkIO.disconnect();
-  walkIO=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting) cnt.textContent=`${e.target.dataset.n} / ${sl.length}`; }),{root:box,threshold:.6});
-  box.querySelectorAll(".slide").forEach(x=>walkIO.observe(x));
-  const d=document.getElementById("walkDone"); if(d) d.onclick=()=>{ S.checks.walk_done=true; save(); track("walk_done"); closeWalk(); render(); };
-  track("walk_open",{slides:sl.length});
+  document.getElementById("walkDone").onclick=()=>{ S.checks.walk_done=true; save(); track("walk_done"); closeWalk(); render(); };
+  track("walk_open",{view:"system"});
 }
 function closeWalk(){ document.getElementById("walk").classList.add("hidden"); document.body.style.overflow=""; }
 
@@ -1354,12 +1472,9 @@ function rWiring(){
 function verifyItems(){
   const n=S.sensors.length, conf=S.sensors.filter(s=>s.configured).length;
   return [
-    ["AC power off and locked out while wiring", !!S.checks.pw_off],
     [`Sensors configured (${conf} of ${n})`, n>0 && conf===n],
-    ["24 VDC at every sensor", !!S.checks.b_power],
-    ["Every sensor reads on the Bluetooth app or BinDisc", !!S.checks.b_read],
-    ["Mounted 1/3–1/2 from the sidewall, away from fill streams and obstructions", !!(S.checks.pl_zone&&S.checks.pl_fill&&S.checks.pl_obs)],
-    ["Step-by-step install reviewed", !!S.checks.walk_done]
+    ["Sensors verified to read on the Bluetooth app or BinDisc", !!S.checks.b_read],
+    ["Sensors mounted 1/3–1/2 from the sidewall, away from fill streams and obstructions", !!(S.checks.pl_zone&&S.checks.pl_fill&&S.checks.pl_obs)]
   ];
 }
 function rDone(){
