@@ -1,4 +1,4 @@
-<!-- Version 26 — BST Installer App -->
+<!-- Version 29 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -396,6 +396,7 @@ const CONFIG = {
   SUPABASE_URL: "https://yxlvxolgrdvpkvvqwaoa.supabase.co",          // Project URL, e.g. "https://abcd1234.supabase.co"
   SUPABASE_ANON_KEY: "sb_publishable_nEnd0eDrbX1AopNnLEl5KA_WURSl0qw",     // "anon public" key (eyJ…) OR "publishable" key (sb_publishable_…). NEVER the service_role / secret key.
   SETUP_LINKS: {
+    c100: "C-100-Setup.pdf",
     cncr: {modbus:"CNCR-Quick-Setup-Modbus.pdf", hart:"CNCR-Quick-Setup-HART.pdf", analog:"CNCR-Quick-Setup-420mA.pdf"},
     ncr:  "BinDisc-NCR-86.pdf",   // PDF in this repo (opens in the phone's PDF viewer)
     bintrac: "",   // not available yet
@@ -404,7 +405,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "26"
+  APP_VERSION: "29"
 };
 
 /* =========================================================
@@ -947,14 +948,40 @@ function connections(){
       note:"Confirm: the LTX is powered from the TC-100 (DC In / GND). It can also use its 9–30V barrel jack."});
     if(anyModbus && cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
   }
-  [["c100","C-100 display"],["c50","C50"],["chiyu_bf430","Chiyu BF-430"],["bintrac_ind","BinTrac indicator"],["bintrac_sum","Summing box"]]
+  if(has("c100")){
+    if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
+      wires:[Wr("pV","+V","p1","CN8 16-24V",cab("psdc","pwr"),"pwr"),Wr("mV","−V","p2","CN8 16-24V",cab("psdc","gnd"),"gnd")],
+      note:"C-100 power: isolated 24 VDC or 16–24 VAC, 2 W minimum. All three CN8 terminals are required: land earth ground on ⏚ with 16 AWG or larger, as short as possible."});
+    if(has("c50") && psdc) C.push({id:"ps_c50",title:"PSDC to C-50",from:"PSDC",fromDev:"psdc",to:"C-50",toDev:"c50",
+      wires:[Wr("pV","+V","pp","24 VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","24 VDC –",cab("psdc","gnd"),"gnd")],
+      note:"C-50 power: 24 VDC on + and –, earth ground on ⏚."});
+    if(has("c50")) C.push({id:"c50",title:"C-50 to C-100 (EX-485)",from:"C-50",fromDev:"c50",to:"C-100",toDev:"c100",
+      wires:[Wr("ex+","+","ex+","CN6 EX-485 +",S.mywire.rs_a||"","rs_a"),Wr("ex-","–","ex-","CN6 EX-485 –",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr("exsh","SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
+      note:"C-50 EX485 + – SH to C-100 CN6 EX-485 + – SH."+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX485 (+ – SH).`:"")+" Up to five C-50s, 4,000 ft max. The C-100 must be at one end of the EX-485 network (its termination is always on)."});
+  } else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to a C-100 on EX-485."});
+  [["chiyu_bf430","Chiyu BF-430"],["bintrac_ind","BinTrac indicator"],["bintrac_sum","Summing box"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
   let mi=0, hi=0, ai=0;
   S.sensors.forEach((s,i)=>{
     const p=P[s.sku], roles=sensorRoles(s.sku), notes=[];
     const c={id:s.id,sensor:true,title:`${p.name} ${p.variant} · ${s.vessel||"Sensor #"+(i+1)}`,
              from:`${p.name} · ${s.vessel||"#"+(i+1)}`,fromDev:s.id,to:"—",toDev:null,wires:[]};
-    if(isModbusish(p)){
+    if(p.sku==="smartbob" && has("c100")){
+      const chain=S.sensors.filter(z=>z.sku==="smartbob"), ci=chain.indexOf(s), prev=chain[ci-1], sh=S.mywire.shld;
+      if(!prev){ c.to="C-100"; c.toDev="c100";
+        c.wires=[Wr("d0","D0(+) 3","sb+","CN7 SB-485 +",colorOf(s,"rs_a"),"rs_a"),Wr("d1","D1(−) 4","sb-","CN7 SB-485 –",colorOf(s,"rs_b"),"rs_b")]
+          .concat(sh?[Wr("shx","Shield (tied, no terminal)","sbsh","CN7 SB-485 SH",sh,"shld")]:[]);
+        notes.push("RS485 data cable: SmartBob D0(+) 3 → CN7 +, D1(−) 4 → CN7 –. The shield lands on CN7 SH, never on earth.");
+        notes.push("Set C-100 menu “SB-485 Termination” to In only if the C-100 is at an end of the network.");
+      } else { c.to=`SmartBob · ${prev.vessel||"#"+(S.sensors.indexOf(prev)+1)}`; c.toDev=prev.id; c.daisy=true;
+        c.wires=[Wr("d0","D0(+) 3","d0b","D0(+) 3",colorOf(s,"rs_a"),"rs_a"),Wr("d1","D1(−) 4","d1b","D1(−) 4",colorOf(s,"rs_b"),"rs_b")]
+          .concat(sh?[Wr("shx","Shield","shxb","Shield splice",sh,"shld")]:[]);
+        notes.push("Daisy chain: D0(+) to D0(+), D1(−) to D1(−). Connect the shields together, but not to any terminal in the enclosure.");
+      }
+      notes.push("Power: its own 8-30 VDC on (+)1 and 2(−); green ground lead to the ground screw.");
+      if(ci===chain.length-1 && chain.length>1) notes.push("Last SmartBob on the chain: do not connect the shield at the enclosure (cut and tape it).");
+    } else if(isModbusish(p)){
       const k=mi++;
       if(tc){ const slot=TC_SENSOR_SLOTS[k];
         if(slot){ c.to="TC-100"; c.toDev="tc";
@@ -985,6 +1012,15 @@ function connections(){
     if(roles.some(r=>!colorOf(s,r))) notes.unshift("Pick this sensor's wire colors on the Identify wires step.");
     c.note=notes.join(" "); C.push(c);
   });
+  // gateway: the LTX's RS-485 port joins the SB-485 network at the C-100 (CN7), per the BinMaster drawing
+  if(ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob")){
+    const used=new Set(); C.forEach(c=>{ if(c.toDev==="ltx") c.wires.forEach(w=>{ const m=/^(r[12])_/.exec(w.tk); if(m) used.add(m[1]); }); });
+    const pt=!used.has("r1")?"r1":"r2", n=pt[1];
+    C.push({id:"gw",title:"LTX to C-100 (SB-485)",from:"LTX-100",fromDev:"ltx",to:"C-100",toDev:"c100",
+      wires:[Wr(pt+"_2",`RS-485 ${n} A+`,"sb+","CN7 SB-485 +",S.mywire.rs_a||"","rs_a"),Wr(pt+"_1",`RS-485 ${n} B−`,"sb-","CN7 SB-485 –",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr(pt+"_4",`RS-485 ${n} SHLD`,"sbsh","CN7 SB-485 SH",S.mywire.shld,"shld")]:[]),
+      note:`Gateway RS485 port (LTX RS-485 ${n}: A+ to CN7 +, B− to CN7 –) joins the SB-485 network at the C-100.`});
+  }
   return C;
 }
 const trunc=(t,n)=>{t=String(t);return t.length>n?t.slice(0,n-1)+"…":t};
@@ -1192,8 +1228,98 @@ function devPigtail(pic, roles, keys, factory){
     pos[keys[i]]=[ex,184,1]; });
   return {w:360,h:190,b,pos,nameAt:[236,48,"start"]};
 }
+/* C-100 control console, drawn from the unit: black faceplate (screen, BinMaster label, keypad)
+   and the terminal strip along the bottom: CN3 4-20mA · CN4 · CN6 EX-485 · CN7 SB-485 · CN8 ⏚ 16-24V.
+   Every wire enters its terminal from below. */
+function devC100(){
+  const W=460, H=330, pos={}, ty=262;
+  const blk=(x0,n,keys,caption,marks,cn)=>{
+    let b=`<rect x="${x0}" y="${ty}" width="${n*22+8}" height="34" fill="#fff" stroke="#14202e" stroke-width="2"/>
+      <text transform="translate(${x0+n*22+14},${ty+6}) rotate(90)" font-size="7" font-family="ui-monospace,Menlo,monospace" fill="#14202e">${cn}</text>`;
+    for(let i=0;i<n;i++){ const cx=x0+15+i*22;
+      b+=`<circle cx="${cx}" cy="${ty+15}" r="8" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M${cx-5},${ty+15}h10" stroke="#14202e" stroke-width="1.6"/>
+          ${marks[i]?`<text x="${cx}" y="${ty-6}" text-anchor="middle" font-size="12" font-weight="900" fill="#14202e">${marks[i]}</text>`:""}`;
+      pos[keys[i]]=[cx,ty+34,1]; }
+    b+=`<text x="${x0+(n*22+8)/2}" y="${ty+50}" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="#14202e">${caption}</text>`;
+    return b; };
+  const scr=(cx)=>`<circle cx="${cx}" cy="${ty+20}" r="12" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M${cx-6},${ty+20}h12M${cx},${ty+14}v12" stroke="#14202e" stroke-width="2"/>`;
+  let b=`<rect x="10" y="232" width="${W-20}" height="${H-232}" fill="#fff" stroke="#14202e" stroke-width="2.5"/>
+    <line x1="0" y1="244" x2="${W}" y2="244" stroke="#14202e" stroke-width="1"/>
+    <rect x="0" y="0" width="${W}" height="236" rx="14" fill="#0d0d0d"/><rect x="5" y="5" width="${W-10}" height="226" rx="11" fill="none" stroke="#5a2a1a" stroke-width="1.2"/>
+    <rect x="26" y="40" width="250" height="110" rx="4" fill="#f4f4f4"/><rect x="34" y="47" width="234" height="96" fill="#dcdcdc" stroke="#9a9a9a"/>
+    ${["BinMaster C-100-R","Modbus Console","v1.00  Apr 21 2020","Press any key..."].map((t,i)=>`<text x="151" y="${70+i*21}" text-anchor="middle" font-size="14.5" fill="#1a1a1a">${t}</text>`).join("")}
+    <rect x="40" y="160" width="222" height="62" rx="8" fill="#d8d8d8"/>
+    <text x="151" y="186" text-anchor="middle" font-size="22" font-weight="900" font-style="italic" fill="#c8102e" letter-spacing="-1">BINMASTER</text>
+    <rect x="70" y="190" width="162" height="3" fill="#c8102e"/>
+    <text x="151" y="207" text-anchor="middle" font-size="12" font-style="italic" fill="#1a1a1a">SmartBob Console</text>
+    <text x="151" y="219" text-anchor="middle" font-size="9" font-style="italic" fill="#1a1a1a">Model C-100</text>
+    <rect x="300" y="28" width="134" height="196" rx="16" fill="#d0d0d0"/>
+    ${[[367,52,"M-9,6 L0,-8 L9,6 Z"],[332,92,"M6,-9 L-8,0 L6,9 Z"],[402,92,"M-6,-9 L8,0 L-6,9 Z"],[367,132,"M-9,-6 L0,8 L9,-6 Z"]]
+      .map(([cx,cy,d])=>`<rect x="${cx-17}" y="${cy-17}" width="34" height="34" rx="7" fill="#141414"/><path d="${d}" transform="translate(${cx},${cy})" fill="#e6e6e6"/>`).join("")}
+    <rect x="315" y="172" width="34" height="34" rx="7" fill="#141414"/><path d="M324,181 l16,16 M340,181 l-16,16" stroke="#e6e6e6" stroke-width="4" stroke-linecap="round"/>
+    <rect x="385" y="172" width="34" height="34" rx="7" fill="#141414"/><path d="M393,190 l7,7 l12,-15" fill="none" stroke="#e6e6e6" stroke-width="4" stroke-linecap="round"/>`;
+  b+=blk(18,2,["ao+","ao-"],"4-20mA",["+","–"],"CN3");
+  b+=blk(66,2,["st1","st2"],"Start",["",""],"CN4");
+  b+=scr(132);
+  b+=blk(156,3,["ex+","ex-","exsh"],"EX-485",["+","–","SH"],"CN6");
+  b+=blk(240,3,["sb+","sb-","sbsh"],"SB-485",["+","–","SH"],"CN7");
+  b+=scr(334);
+  b+=blk(356,3,["earth","p1","p2"],"16-24V",["⏚","",""],"CN8");
+  return {w:W,h:H+20,b,pos};
+}
+/* C50 4 to 20 mA expansion box (BinMaster drawing): EX485 (+ – SH) and 24 VDC (⏚ – +). Wires leave from below. */
+function devC50(){
+  const W=330, H=200, pos={};
+  const blk=(x0,lbl,keys,marks)=>{ let b=`<text x="${x0+36}" y="104" text-anchor="middle" font-size="15" font-weight="900" fill="#14202e">${lbl}</text>
+      <rect x="${x0}" y="118" width="72" height="34" fill="#fff" stroke="#14202e" stroke-width="1.8"/>`;
+    keys.forEach((k,i)=>{ const cx=x0+12+i*24;
+      b+=`<text x="${cx}" y="114" text-anchor="middle" font-size="12" font-weight="900" fill="#14202e">${marks[i]}</text>
+          <circle cx="${cx}" cy="135" r="8.5" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M${cx-5.5},135h11" stroke="#14202e" stroke-width="1.6"/>`;
+      pos[k]=[cx,152,1]; });
+    return b; };
+  let b=`<rect x="2" y="2" width="${W-4}" height="${H-4}" fill="#fff" stroke="#14202e" stroke-width="3"/>
+    <text x="${W/2}" y="36" text-anchor="middle" font-size="21" fill="#14202e">C50 - 4 to 20 mA</text>
+    <text x="${W/2}" y="62" text-anchor="middle" font-size="21" fill="#14202e">EXPANSION BOX</text>`;
+  b+=blk(40,"EX485",["ex+","ex-","exsh"],["+","–","SH"]);
+  b+=blk(214,"24 VDC",["earth","pm","pp"],["⏚","–","+"]);
+  return {w:W,h:H,b,pos};
+}
+/* SmartBob terminal compartment (BinMaster drawing), used when SmartBobs run on a C-100's SB-485 network.
+   power supply (+)1 2(−) · off/on switch · USB · MODBUS D0(+)3 D1(−)4 IS GND 5 · ground screw.
+   The data cable lands on 3/4; the shields are tied together and NOT landed on any terminal. */
+function devSBTerm(last){
+  const W=300, H=262, pos={}, tY=92, pw=wireStroke(S.mywire.pwr)||"#d9342b", gn=wireStroke(S.mywire.gnd)||"#1b1b1b";
+  const term=(cx)=>`<rect x="${cx-11}" y="${tY}" width="22" height="34" fill="#fff" stroke="#14202e" stroke-width="1.5"/><rect x="${cx-7}" y="${tY+4}" width="14" height="10" fill="none" stroke="#14202e"/><rect x="${cx-8}" y="${tY+26}" width="16" height="6" fill="#14202e"/>`;
+  let b=`<path d="M18,${H-60} A136,136 0 1 1 282,${H-60}" fill="#f6f7f8" stroke="#14202e" stroke-width="2.5"/>
+    <path d="M28,${H-62} A126,126 0 1 1 272,${H-62}" fill="none" stroke="#14202e" stroke-width="1.2"/>
+    <rect x="${W/2-8}" y="4" width="16" height="8" rx="2" fill="#fff" stroke="#14202e"/>
+    <rect x="34" y="${tY-10}" width="232" height="66" fill="#fff" stroke="#14202e" stroke-width="1.8"/>
+    <text x="74" y="${tY-16}" text-anchor="middle" font-size="10" fill="#14202e">power  supply</text>
+    <text x="${W/2+4}" y="${tY-40}" text-anchor="middle" font-size="9" fill="#14202e">USB</text>
+    <rect x="${W/2-14}" y="${tY-34}" width="36" height="16" rx="4" fill="#fff" stroke="#14202e" stroke-width="1.8"/><rect x="${W/2-6}" y="${tY-29}" width="20" height="6" fill="#14202e"/>
+    <text x="216" y="${tY-52}" text-anchor="middle" font-size="9" fill="#14202e">MODBUS</text>
+    ${["D0(+)","D1(−)","IS GND"].map((t,i)=>`<text transform="translate(${196+i*20+3},${tY-14}) rotate(-90)" font-size="8.5" fill="#14202e">${t}</text>`).join("")}
+    ${term(62)+term(86)+term(196)+term(216)+term(236)}
+    <rect x="118" y="${tY+12}" width="28" height="12" fill="#fff" stroke="#14202e"/><rect x="132" y="${tY+14}" width="12" height="8" fill="#14202e"/>
+    <text x="66" y="${tY+50}" text-anchor="middle" font-size="10.5" fill="#14202e">(+)1  2(−)</text><text x="132" y="${tY+50}" text-anchor="middle" font-size="10.5" fill="#14202e">off on</text>
+    <text x="216" y="${tY+50}" text-anchor="middle" font-size="10.5" fill="#14202e">3    4    5</text>
+    <!-- power: its own 8-30 VDC cable, green lead to the ground screw -->
+    <circle cx="112" cy="${tY+104}" r="9" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M106,${tY+104}h12M112,${tY+98}v12" stroke="#14202e" stroke-width="1.6"/>
+    <path d="M62,${tY+34} L66,${tY+118}" stroke="#0007" stroke-width="5.4"/><path d="M62,${tY+34} L66,${tY+118}" stroke="${pw}" stroke-width="3.4"/>
+    <path d="M86,${tY+34} L72,${tY+118}" stroke="#0007" stroke-width="5.4"/><path d="M86,${tY+34} L72,${tY+118}" stroke="${gn}" stroke-width="3.4"/>
+    <path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#0007" stroke-width="5.4"/><path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#3aa845" stroke-width="3.4"/>
+    <rect x="62" y="${tY+118}" width="14" height="44" fill="#6b7177" stroke="#3b4147"/>
+    <text x="84" y="${tY+152}" font-size="15" font-weight="800" fill="#14202e">8-30 VDC</text>
+    <!-- shield splice: tied together, no terminal -->
+    <circle cx="258" cy="${tY+70}" r="5" fill="#fff" stroke="#14202e" stroke-width="1.4"/>
+    <text x="186" y="${tY+72}" text-anchor="end" font-size="9" font-weight="800" fill="#8a5a00">${last?"SH: cut &amp; tape ▸":"SH: tied, no terminal ▸"}</text>`;
+  pos.d0=[194,tY+34,1]; pos.d1=[214,tY+34,1]; pos.d0b=[199,tY+34,1]; pos.d1b=[219,tY+34,1];
+  pos.shx=[256,tY+70,1]; pos.shxb=[261,tY+70,1];
+  return {w:W,h:H,b,pos,nameAt:[W/2,28,"middle"]};
+}
 function sensorDev(s){
   const p=P[s.sku], roles=sensorRoles(s.sku), keys=roles.map(r=>sKey(s,r));
+  if(p.sku==="smartbob" && has("c100")){ const ch=S.sensors.filter(z=>z.sku==="smartbob"); return devSBTerm(ch[ch.length-1].id===s.id); }
   if(p.family==="ncr") return devNCR(p.proto==="modbus"?"modbus":"loop");
   const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
   return devPigtail(pic, roles, keys, s.factory?s.factory.map(w=>w.color):null);
@@ -1222,17 +1348,29 @@ function systemDevSVG(forReport=false){
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
   if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=devLTX(ltxModel());
+  const c100=has("c100"); if(c100) devs.c100=devC100(); if(c100&&has("c50")) devs.c50=devC50();
+  const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[])], hubW=hubIds.reduce((a,k)=>a+devs[k].w,0)+40*Math.max(0,hubIds.length-1);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
-  let Wd=Math.max(rowW, ltx?devs.ltx.w:0, tc?devs.tc.w+(psdc?160:0):0, 400)+20;
-  // row 1: sensors
-  let x=(Wd-rowW)/2; sens.forEach(s=>{ place[s.id]=[x,y]; x+=devs[s.id].w+gap; });
+  let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
+  // row 1: sensors. Sensors that wire into the C-100 sit to its right, so their cables drop beside it.
+  const toC100=s=>{ const c=C.find(cc=>cc.id===s.id); return c&&(c.toDev==="c100"||c.daisy); };
+  if(c100 && sens.some(toC100)){
+    const others=sens.filter(s=>!toC100(s)), cb=sens.filter(toC100);
+    let hx=10; hubIds.slice().reverse().forEach(k=>{ place[k]=[hx,0]; hx+=devs[k].w+40; });   // TC-100 left, C-100 right
+    let x=10; others.forEach(s=>{ place[s.id]=[x,y]; x+=devs[s.id].w+gap; });
+    x=Math.max(x, place.c100[0]+devs.c100.w+30); cb.forEach(s=>{ place[s.id]=[x,y]; x+=devs[s.id].w+gap; });
+    Wd=Math.max(Wd,x+10); var hubPlaced=true;
+  } else { let x=(Wd-rowW)/2; sens.forEach(s=>{ place[s.id]=[x,y]; x+=devs[s.id].w+gap; }); }
   if(sens.length) y+=Math.max(...sens.map(s=>devs[s.id].h));
   // one sleeve per cable; band 1 = sensor cables, band 2 = TC-100 ↔ LTX / PSDC cables
   const W1=[], W2=[];
-  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((tc && !c.sensor) ? W2 : W1).push({c,ws}); });
+  const hub=hubIds.length>0;
+  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || c.daisy)) ? W2 : W1).push({c,ws}); });
   const band1=y+86; y=band1+W1.length*LANE+70;
-  if(tc){ place.tc=[(Wd-devs.tc.w)/2-(psdc?70:0),y]; y+=devs.tc.h; }
-  const band2=y+86; if(tc){ y=band2+W2.length*LANE+70; }
+  if(hub){ if(typeof hubPlaced!=="undefined"&&hubPlaced) hubIds.forEach(k=>place[k][1]=y);
+    else { let hx=(Wd-hubW)/2-(psdc&&!c100?70:0); hubIds.forEach(k=>{ place[k]=[hx,y]; hx+=devs[k].w+40; }); }
+    y+=Math.max(...hubIds.map(k=>devs[k].h)); }
+  const band2=y+86; if(hub){ y=band2+W2.length*LANE+70; }
   // PSDC sits in its own row, over a stretch of the LTX that no wire drops into
   const P2={};
   if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
@@ -1315,14 +1453,18 @@ function systemDevSVG(forReport=false){
       [e.pa,e.pb].forEach(p=>wg+=`<rect x="${p[0]-sw_/2-2}" y="${p[1]-4}" width="${sw_+4}" height="8" rx="3" fill="#1f2327"/>`);
     });
   };
-  route(W1,band1); if(tc) route(W2,band2);
+  route(W1,band1); if(hub) route(W2,band2);
   if(psdc){ ["N","L"].forEach((k,i)=>{ const p=Pt("psdc",k); if(!p) return; const c=i?"black":"white";
     wg+=lead(p[0],p[1],p[0],p[1]+40,c)+dot(p[0],p[1],c); (keyMap[k]=keyMap[k]||new Set()).add(c); }); }
+  ["c50"].forEach(dv=>{ if(!devs[dv]) return; const p=Pt(dv,"earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
+      `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } });
+  if(devs.c100){ const p=Pt("c100","earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
+      `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } }
   // ---- color key, about the size of the PSDC, in the emptiest spot beside the drawing ----
   {
-    const order=["+P","−G","485+","485−","SH","E+","E−","S+","S−","L","N"], ids=Object.keys(keyMap).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+    const order=["+P","−G","485+","485−","SH","⏚","E+","E−","S+","S−","L","N"], ids=Object.keys(keyMap).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     if(ids.length){
-      const KD={"SH":"Shield","+P":"Power","−G":"Ground","485+":"RS-485 +","485−":"RS-485 −","E+":"Excitation +","E−":"Excitation −","S+":"Signal +","S−":"Signal −","L":"AC line","N":"AC neutral"};
+      const KD={"⏚":"Earth ground","SH":"Shield","+P":"Power","−G":"Ground","485+":"RS-485 +","485−":"RS-485 −","E+":"Excitation +","E−":"Excitation −","S+":"Signal +","S−":"Signal −","L":"AC line","N":"AC neutral"};
       const rows=ids.flatMap(id=>[...keyMap[id]].map((c,k)=>[k?"":id,c])), kw=250, rh=26, kh=50+rows.length*rh;
       Object.keys(devs).forEach(id=>{ const [ox,oy]=place[id], d=devs[id]; busy.push([ox-FAN,oy-FAN,d.w+2*FAN,d.h+2*FAN]); });
       const free=(x0,y0)=>x0>=6 && x0+kw<=Wd-6 && y0>=6 && y0+kh<=y-6 && !busy.some(([bx,by,bw,bh])=>x0<bx+bw && x0+kw>bx && y0<by+bh && y0+kh>by);
@@ -1416,6 +1558,9 @@ function rConfigure(){
            :`<div class="linkbtn disabled">${NAMES[f]} setup guide coming soon</div>`}
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || `<div class="callout warn">No sensors on this order.</div>`}
+  ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div></div>
+    <a class="linkbtn" href="${CONFIG.SETUP_LINKS.c100}" target="_blank" rel="noopener" data-guide="c100">Open C-100 setup guide (PDF) <span>›</span></a>
+    <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
   ${setupFormCard()}
   <div class="card"><h3>Bench test</h3>
     ${chk("b_power","Power on: 24 VDC at every sensor.")}
