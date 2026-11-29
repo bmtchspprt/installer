@@ -1,4 +1,4 @@
-<!-- Version 20 — BST Installer App -->
+<!-- Version 21 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -403,7 +403,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "20"
+  APP_VERSION: "21"
 };
 
 /* =========================================================
@@ -453,11 +453,11 @@ const PURPOSES = [
   {id:"rs_a",  label:"485+",         bank:"var(--bank-a)", stroke:"#1e88f0"},
   {id:"rs_b",  label:"485−",         bank:"var(--bank-b)", stroke:"#9aa3ad"},
   {id:"sig",   label:"4-20 mA / HART signal", bank:null, stroke:"#8e24aa"},
-  {id:"shld",  label:"Bare / shield",bank:null, stroke:"#777"},
+  {id:"shld",  label:"Shield",bank:null, stroke:"#d3d7db"},
   {id:"none",  label:"Not used",        bank:null, stroke:"#ccc"}
 ];
 const PUR = Object.fromEntries(PURPOSES.map(p=>[p.id,p]));
-const COLORS = {red:"#e53935",black:"#222",white:"#f5f5f5",brown:"#7b4a1e",blue:"#1e63d6",purple:"#7e3fb0",
+const COLORS = {"light gray":"#d3d7db",red:"#e53935",black:"#222",white:"#f5f5f5",brown:"#7b4a1e",blue:"#1e63d6",purple:"#7e3fb0",
   green:"#2e9e44",yellow:"#f4c20d",orange:"#f57c00",gray:"#9e9e9e",bare:"#c9a26b"};
 
 /* Defaults ONLY where we have a BinMaster drawing to back them up.
@@ -488,15 +488,15 @@ const STD_COLORS = { modbus4:{pwr:"brown",gnd:"blue",rs_a:"black",rs_b:"white"},
                      loadcell:{exc_p:"red",exc_m:"black",sig_p:"green",sig_m:"white"} };
 /* The wire the installer brings today. Set on the first screen; fills every run (sensor wire, PSDC, TC-100 to LTX). */
 const MYWIRE_KEY="bst_mywire";
-const DEFAULT_MYWIRE={pwr:"red",gnd:"black",rs_a:"white",rs_b:"green"};
+const DEFAULT_MYWIRE={pwr:"red",gnd:"black",rs_a:"",rs_b:"",shld:"light gray"};
 function savedMyWire(){ try{ return Object.assign({},DEFAULT_MYWIRE,JSON.parse(localStorage.getItem(MYWIRE_KEY))||{}); }catch(e){ return {...DEFAULT_MYWIRE}; } }
-const STD_CABLES = { psdc:{pwr:"red",gnd:"black"}, ltx:{pwr:"red",gnd:"black",rs_a:"white",rs_b:"green"} };
-const cablesFrom = m => ({psdc:{pwr:m.pwr,gnd:m.gnd}, ltx:{pwr:m.pwr,gnd:m.gnd,rs_a:m.rs_a,rs_b:m.rs_b}});
+const STD_CABLES = { psdc:{pwr:"red",gnd:"black"}, ltx:{pwr:"red",gnd:"black",rs_a:"",rs_b:"",shld:"light gray"} };
+const cablesFrom = m => ({psdc:{pwr:m.pwr,gnd:m.gnd}, ltx:{pwr:m.pwr,gnd:m.gnd,rs_a:m.rs_a,rs_b:m.rs_b,shld:m.shld}});
 const sensorRoles = sku => ROLE_SETS[SKU_ROLES[sku]]||[];
 /* Short wire IDs shown on the drawings and in the wire key */
-const WIRE_ID = {pwr:"+P", gnd:"−G", rs_a:"485+", rs_b:"485−", exc_p:"E+", exc_m:"E−", sig_p:"S+", sig_m:"S−"};
+const WIRE_ID = {shld:"SH", pwr:"+P", gnd:"−G", rs_a:"485+", rs_b:"485−", exc_p:"E+", exc_m:"E−", sig_p:"S+", sig_m:"S−"};
 const WIRE_ID_MEANING = {"+P":"Power (+)", "−G":"Ground (−)", "485+":"RS-485 + (A)", "485−":"RS-485 − (B)",
-  "E+":"Excitation +", "E−":"Excitation −", "S+":"Signal +", "S−":"Signal −", "L":"AC line (hot)", "N":"AC neutral"};
+  "E+":"Excitation +", "E−":"Excitation −", "S+":"Signal +", "S−":"Signal −", "L":"AC line (hot)", "N":"AC neutral", "SH":"Shield"};
 const wireIdOf = p => WIRE_ID[p]||p;
 const wireId = w => w.purpose==="ac" ? w.fk : wireIdOf(w.purpose);
 const roleLabel = r => (PUR[r]||{}).label||r;
@@ -715,10 +715,10 @@ function rStart(){
     <label class="f" for="f_site">Site (street address)</label>
     <input id="f_site" type="text" name="street-address" autocomplete="street-address" list="dl_site" data-job="site" value="${esc(S.job.site)}" placeholder="Street, city, state">${dl("site")}
   </form>
-  <div class="card"><h3>Your wire today</h3>
-    <p class="muted" style="margin:0 0 6px">What wire are you using to connect the devices? Pick what each color does. 2-wire runs use Power and Ground.</p>
-    ${["pwr","gnd","rs_a","rs_b"].map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.mywire[r], `data-mywire="${r}"`)).join("")}
-    ${dupWarn(["pwr","gnd","rs_a","rs_b"].map(r=>S.mywire[r]))}
+  <div class="card"><h3>Define your wire</h3>
+    <p class="muted" style="margin:0 0 6px">Power and Ground start as red and black. Change them if your wire is different. Set 485+ and 485− for 4-wire (Modbus) cable; leave them at None for 2-wire.</p>
+    ${["pwr","gnd","rs_a","rs_b","shld"].map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.mywire[r], `data-mywire="${r}"`)).join("")}
+    ${dupWarn(["pwr","gnd","rs_a","rs_b","shld"].map(r=>S.mywire[r]))}
   </div>
   ${S.sensors.length||Object.keys(S.qty).length?`<button class="btn ghost sm noprint" id="resetBtn">Start a new install (clears this one)</button>`:""}`;
 }
@@ -800,11 +800,11 @@ function rUnbox(){
 function noSensors(){ return `<h2>No sensors selected</h2><div class="callout warn">Go back to the order screen and add the sensors from the packing list.</div>`; }
 
 /* ---------- Step: wires ---------- */
-const colorOpts = sel => `<option value="">Choose color…</option>`+Object.keys(COLORS).map(c=>`<option ${sel===c?"selected":""}>${c}</option>`).join("");
+const colorOpts = (sel,none) => `<option value="">${none?"None":"Choose color…"}</option>`+Object.keys(COLORS).map(c=>`<option ${sel===c?"selected":""}>${c}</option>`).join("");
 const addedFor = p => null;            // (old "wire you're adding" — replaced by cable cards)
 function roleRow(label, color, attrs){
   return `<div class="role"><b>${label}</b><span class="swatch ${color?"":"none"}" style="${color?`background:${COLORS[color]}`:""}"></span>
-    <select ${attrs} class="${color?"":"unset"}" aria-label="${label} color">${colorOpts(color)}</select></div>`;
+    <select ${attrs} class="${color||/data-mywire="(rs_|shld)/.test(attrs)?"":"unset"}" aria-label="${label} color">${colorOpts(color,/data-mywire="(rs_|shld)/.test(attrs))}</select></div>`;
 }
 function dupWarn(colors){
   const seen={}, d=[]; colors.filter(Boolean).forEach(c=>{ if(seen[c]) d.push(c); seen[c]=1; });
@@ -829,7 +829,7 @@ function rWires(){
   if(!S.sensors.length && !has("psdc")) return noSensors();
   return `
   <h2>Identify the wires</h2>
-  <p class="sub">Your wire from the first screen is filled in. Typically, you will add wire to connect devices. Change any run that uses different wire.</p>
+  <p class="sub">The wire you defined on the first screen is filled in. Typically, you will add wire to connect devices. Change any run that uses different wire.</p>
   ${S.sensors.map((s,i)=>{
     const twins=S.sensors.filter(x=>x.sku===s.sku).length>1;
     return `<div class="card">
@@ -873,10 +873,11 @@ function connections(){
     wires:[Wr("pV","+V","pwr0","DC In",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pwr1","GND",cab("psdc","gnd"),"gnd")]});
   if(tc && ltx){
     const roles=anyModbus?["pwr","gnd","rs_a","rs_b"]:["pwr","gnd"];
-    const to={pwr:["pwr0","DC In"],gnd:["pwr1","GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"]};
+    const to={pwr:["pwr0","DC In"],gnd:["pwr1","GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
     C.push({id:"tc_ltx",title:"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",tbd:true,
       wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
       note:"Confirm: the LTX is powered from the TC-100 (DC In / GND). It can also use its 9–30V barrel jack."});
+    if(anyModbus && cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
   }
   [["c100","C-100 display"],["c50","C50"],["chiyu_bf430","Chiyu BF-430"],["bintrac_ind","BinTrac indicator"],["bintrac_sum","Summing box"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
@@ -1033,7 +1034,10 @@ function devTC(){
       pos[`${id}:T${i+1}`]=[cx,y+16,-1]; pos[`${id}:B${i+1}`]=[cx,y+h-16,1]; }
     b+=`<text x="${bx+bw/2}" y="${y+h/2+5}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${txt}">${name}</text>`; });
   b+=`<line x1="${x}" y1="${y+h/2-14}" x2="${x+w}" y2="${y+h/2-14}" stroke="#111" stroke-width="1.2" opacity=".6"/>`;
-  return {w:438,h:152,b,pos};
+  // shield splice (sensor shields tie together here and run to the LTX SHLD)
+  b+=`<rect x="${x+w+12}" y="${y+h-34}" width="22" height="24" rx="4" fill="#d3d7db" stroke="#6b7277"/><text transform="translate(${x+w+27},${y+h-38}) rotate(-90)" font-size="8.5" font-weight="800" fill="#3a4a5c">SHIELD</text>`;
+  pos.shld=[x+w+23,y+h-10,1];
+  return {w:474,h:152,b,pos};
 }
 /* LTX-100 laid out like the real board: Power · RS-485 1 · RS-485 2 · Boot/Reset · Expansion 1 · Expansion 2 · Shield */
 function devLTX(model){
@@ -1248,9 +1252,9 @@ function systemDevSVG(forReport=false){
     wg+=lead(p[0],p[1],p[0],p[1]+40,c)+dot(p[0],p[1],c); (keyMap[k]=keyMap[k]||new Set()).add(c); }); }
   // ---- color key, about the size of the PSDC, in the emptiest spot beside the drawing ----
   {
-    const order=["+P","−G","485+","485−","E+","E−","S+","S−","L","N"], ids=Object.keys(keyMap).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+    const order=["+P","−G","485+","485−","SH","E+","E−","S+","S−","L","N"], ids=Object.keys(keyMap).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     if(ids.length){
-      const KD={"+P":"Power","−G":"Ground","485+":"RS-485 +","485−":"RS-485 −","E+":"Excitation +","E−":"Excitation −","S+":"Signal +","S−":"Signal −","L":"AC line","N":"AC neutral"};
+      const KD={"SH":"Shield","+P":"Power","−G":"Ground","485+":"RS-485 +","485−":"RS-485 −","E+":"Excitation +","E−":"Excitation −","S+":"Signal +","S−":"Signal −","L":"AC line","N":"AC neutral"};
       const rows=ids.flatMap(id=>[...keyMap[id]].map((c,k)=>[k?"":id,c])), kw=250, rh=26, kh=50+rows.length*rh;
       Object.keys(devs).forEach(id=>{ const [ox,oy]=place[id], d=devs[id]; busy.push([ox-FAN,oy-FAN,d.w+2*FAN,d.h+2*FAN]); });
       const free=(x0,y0)=>x0>=6 && x0+kw<=Wd-6 && y0>=6 && y0+kh<=y-6 && !busy.some(([bx,by,bw,bh])=>x0<bx+bw && x0+kw>bx && y0<by+bh && y0+kh>by);
@@ -1782,6 +1786,8 @@ async function openReport(){
   document.getElementById("rFrame").srcdoc=reportHTML; st.textContent="";
   track("report_open");
 }
+/* Every email: "BinMaster - Company - Location" */
+const mailSubject = what => ["BinMaster", S.job.customer||"Company", S.job.site||"Location"].join(" - ")+(what?` - ${what}`:"");
 /* ---------- System overview sheet, letter-size PDF, email ---------- */
 function landingTables(){
   return deviceLandings().map(([name,rows])=>`<h4 style="margin:14px 0 4px">${esc(name)}</h4><table class="t"><thead><tr><th>Terminal</th><th>Wire</th><th>Goes to</th></tr></thead><tbody>
@@ -1863,7 +1869,7 @@ async function mailOverview(){
   const st=document.getElementById("ovStatus"); st.textContent="Making the PDF…";
   try{
     const blob=await overviewPDF(), file=new File([blob],pdfName(),{type:"application/pdf"});
-    const subject=`System overview – ${S.job.site||S.job.customer||"BinMaster install"}`;
+    const subject=mailSubject("System Overview");
     const text=`System overview for ${S.job.site||S.job.customer||"this install"} (PDF attached).\n\n${problemsText()}\n\nBinCloud setup form: ${SETUP_FORM}`;
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
       try{ await navigator.share({title:subject,text,files:[file]}); st.textContent="Sent ✓"; track("overview_pdf",{via:"share"}); return; }
@@ -1884,11 +1890,12 @@ async function sendReport(){
   const name=`Installation Report - ${(S.job.site||S.job.customer||"BinMaster").replace(/[^\w\- ]+/g,"").trim()}.html`;
   const file=new File([reportHTML],name,{type:"text/html"});
   if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-    try{ await navigator.share({title:"Installation report",text:reportText(),files:[file]}); track("report_sent",{via:"share"}); st.textContent="Sent ✓"; return; }
+    try{ await navigator.share({title:mailSubject("Installation Report"),text:reportText(),files:[file]}); track("report_sent",{via:"share"}); st.textContent="Sent ✓"; return; }
     catch(e){ if(e.name==="AbortError") return; }
   }
   const a=document.createElement("a"); a.href=URL.createObjectURL(file); a.download=name; document.body.appendChild(a); a.click(); a.remove();
-  st.textContent="Report saved to your downloads. Attach it to an email to your customer or boss."; track("report_sent",{via:"download"});
+  st.textContent="Report saved to your downloads. Your mail app is opening — attach the report."; track("report_sent",{via:"download"});
+  setTimeout(()=>{ location.href=`mailto:?subject=${encodeURIComponent(mailSubject("Installation Report"))}&body=${encodeURIComponent(reportText())}`; },600);
 }
 function finishInstall(){
   if(!S.finished) S.finished=new Date().toISOString();
@@ -2024,7 +2031,7 @@ function guideData(){
     rows:c.wires.map(w=>[w.a, w.field&&w.field!==w.color?`${w.color} → splice → ${w.field}`:w.color, w.b]), note:c.note||""}));
   const fams=SENSOR_FAMILIES.filter(has);
   if(fams.length) sections.push({h:"Sensor setup",rows:fams.map(f=>[NAMES[f],CONFIG.SETUP_LINKS[f]||"coming soon"])});
-  return {title:`BST Quick Install Guide${j.site?" – "+j.site:j.customer?" – "+j.customer:""}`,
+  return {title:mailSubject("Quick Install Guide"),
           subtitle:[j.customer,j.site,j.address,new Date().toLocaleDateString()].filter(Boolean).join(" · "),
           appUrl:location.href.split("#")[0], sections};
 }
