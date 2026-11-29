@@ -1,4 +1,4 @@
-<!-- Version 25 — BST Installer App -->
+<!-- Version 26 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -396,7 +396,7 @@ const CONFIG = {
   SUPABASE_URL: "https://yxlvxolgrdvpkvvqwaoa.supabase.co",          // Project URL, e.g. "https://abcd1234.supabase.co"
   SUPABASE_ANON_KEY: "sb_publishable_nEnd0eDrbX1AopNnLEl5KA_WURSl0qw",     // "anon public" key (eyJ…) OR "publishable" key (sb_publishable_…). NEVER the service_role / secret key.
   SETUP_LINKS: {
-    cncr: "https://binmastercody.github.io/cncr-setup/",
+    cncr: {modbus:"CNCR-Quick-Setup-Modbus.pdf", hart:"CNCR-Quick-Setup-HART.pdf", analog:"CNCR-Quick-Setup-420mA.pdf"},
     ncr:  "BinDisc-NCR-86.pdf",   // PDF in this repo (opens in the phone's PDF viewer)
     bintrac: "",   // not available yet
     smartbob: ""   // not available yet
@@ -404,7 +404,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "25"
+  APP_VERSION: "26"
 };
 
 /* =========================================================
@@ -488,7 +488,7 @@ const SKU_ROLES = { cncr_modbus:"modbus4", ncr_modbus:"modbus4", smartbob:"modbu
 const STD_COLORS = { modbus4:{pwr:"brown",gnd:"blue",rs_a:"black",rs_b:"white"}, loop2:{pwr:"brown",gnd:"blue"},
                      loadcell:{exc_p:"red",exc_m:"black",sig_p:"green",sig_m:"white"} };
 /* The wire the installer brings today. Set on the first screen; fills every run (sensor wire, PSDC, TC-100 to LTX). */
-const MYWIRE_KEY="bst_mywire";
+const MYWIRE_KEY="bst_mywire2";
 const DEFAULT_MYWIRE={pwr:"red",gnd:"black",rs_a:"",rs_b:"",shld:"light gray"};
 function savedMyWire(){ try{ return Object.assign({},DEFAULT_MYWIRE,JSON.parse(localStorage.getItem(MYWIRE_KEY))||{}); }catch(e){ return {...DEFAULT_MYWIRE}; } }
 const STD_CABLES = { psdc:{pwr:"red",gnd:"black"}, ltx:{pwr:"red",gnd:"black",rs_a:"",rs_b:"",shld:"light gray"} };
@@ -519,6 +519,10 @@ let S = load();
 function load(){ try{ const o=Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY))||{});
   o.job=Object.assign(fresh().job,o.job||{}); o.added=(o.added||[]).filter(a=>a&&a.purpose!==undefined); o.bench=o.bench||{start:null,end:null,seconds:null};
   o.mywire=Object.assign(savedMyWire(),o.mywire||{});
+  if(!o.mywireV2){ o.mywire.rs_a=savedMyWire().rs_a; o.mywire.rs_b=savedMyWire().rs_b;
+    if(o.cables&&o.cables.ltx){ o.cables.ltx.rs_a=o.mywire.rs_a; o.cables.ltx.rs_b=o.mywire.rs_b; }
+    (o.sensors||[]).forEach(sn=>(sn.wires||[]).forEach(w=>{ if(w.purpose==="rs_a") w.color=o.mywire.rs_a; if(w.purpose==="rs_b") w.color=o.mywire.rs_b; }));
+    o.mywireV2=true; }
   o.cables=o.cables||{}; Object.keys(STD_CABLES).forEach(k=>{ o.cables[k]=o.cables[k]||{}; Object.entries(STD_CABLES[k]).forEach(([r,c])=>{ if(!o.cables[k][r]) o.cables[k][r]=c; }); });
   o.log=o.log||[]; return o; }catch(e){ return fresh(); } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
@@ -1382,11 +1386,10 @@ function rBench(){
   <h2>Power & bench setup</h2>
   <div class="callout"><b>Bench it first.</b> Lay every part out on a bench, wire it with short leads, and get every sensor reading <b>before</b> anything goes up on the bin.</div>
   <div class="card"><h3>Safety</h3>${chk("pw_off","AC power is OFF and locked out while you wire.")}</div>
-  <h3 style="margin:18px 2px 8px">Terminals on each device</h3>
-  ${deviceCards() || `<div class="callout warn">Add items on the order step to see the terminals.</div>`}
-  <details class="card" style="margin-top:16px"><summary><b>System Diagram (updated with vessel info)</b><span class="muted">tap to open</span></summary>
-    <div class="diagram sysd" style="margin-top:10px">${systemDevSVG()}</div>
-  </details>
+  <div class="card"><h3>System Diagram <span class="muted" style="font-weight:400">(updated with vessel info)</span></h3>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">Swipe sideways to see it all, pinch to zoom.</p>
+    ${S.sensors.length||has("ltx")?`<div class="diagram sysd">${systemDevSVG()}</div>`:`<div class="callout warn">Add items on the order step to see the diagram.</div>`}
+  </div>
 `;
 }
 
@@ -1407,7 +1410,9 @@ function rConfigure(){
   ${(foundPages||[]).length?`<div class="card"><h3>Setup tools</h3>${foundPages.map(p=>`<button class="linkbtn" style="width:100%" data-openpage="${p.file}" data-name="${esc(p.name)}">Open ${esc(p.name)} <span>›</span></button>`).join("")}</div>`:""}
   ${fams.map(f=>{ const url=CONFIG.SETUP_LINKS[f], mine=S.sensors.filter(s=>P[s.sku].family===f);
     return `<div class="card"><div class="sensorhead">${famPic(SENSOR_ROW.find(r=>r.fam===f)||{icon:"radar"})}<div class="grow"><b>${NAMES[f]}</b></div></div>
-      ${url?`<button class="linkbtn" style="width:100%" data-opensetup="${f}">Open ${NAMES[f]} setup guide${/\.pdf$/i.test(url)?" (PDF)":""} <span>›</span></button>`
+      ${url && typeof url==="object"
+          ? [...new Set(mine.map(s=>P[s.sku].proto))].filter(pr=>url[pr]).map(pr=>`<a class="linkbtn" href="${url[pr]}" target="_blank" rel="noopener" data-guide="${f}_${pr}">Open ${NAMES[f]} ${PROTO_LABEL[pr]} Bluetooth setup guide (PDF) <span>›</span></a>`).join("")
+          : url?`<button class="linkbtn" style="width:100%" data-opensetup="${f}">Open ${NAMES[f]} setup guide${/\.pdf$/i.test(url)?" (PDF)":""} <span>›</span></button>`
            :`<div class="linkbtn disabled">${NAMES[f]} setup guide coming soon</div>`}
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || `<div class="callout warn">No sensors on this order.</div>`}
@@ -2036,7 +2041,7 @@ function renderGuide(){
   ${sec(3,"Wire colors",wiringTable()+(S.added.length?`<h4 style="margin:14px 0 6px">Wire added by installer</h4><table class="t"><tbody>
      ${S.added.map(a=>`<tr><td>${sw(a.color)} ${esc(a.color)}</td><td>${esc(PUR[a.purpose]?.label||"")}</td></tr>`).join("")}</tbody></table>`:""))}
   ${sec(4,"Bench setup",`${S.bench.seconds?`<p><b>Install time with this app: ${fmtTime(S.bench.seconds)}</b></p>`:""}<p>Wire everything on a bench with short leads and get every sensor reading before installing on the bin. AC power off while wiring.</p>
-     ${SENSOR_FAMILIES.filter(has).map(f=>CONFIG.SETUP_LINKS[f]?`<p><b>${NAMES[f]} setup:</b> <a href="${CONFIG.SETUP_LINKS[f]}">${CONFIG.SETUP_LINKS[f]}</a></p>`:`<p><b>${NAMES[f]}:</b> setup guide coming soon</p>`).join("")}`)}
+     ${SENSOR_FAMILIES.filter(has).map(f=>{ const L=setupLinks(f); return L.length?L.map(([n,u])=>`<p><b>${n} setup:</b> <a href="${u}">${u}</a></p>`).join(""):`<p><b>${NAMES[f]}:</b> setup guide coming soon</p>`; }).join("")}`)}
   ${sec(5,"Sensor placement",`<div class="diagram">${placementSVG()}</div><p>Mount <b>1/3 to 1/2</b> of the way from the sidewall to the center, away from fill streams, inside ladders and structures.</p>`)}
   ${sec(6,"System Diagram",`<div class="diagram">${systemDevSVG(true)}</div>`)}
   <h3 style="margin:16px 2px 8px">Wire runs</h3>
@@ -2050,6 +2055,13 @@ function renderGuide(){
 function doPrint(){ track("print_guide",{sensors:S.sensors.length}); const m=S.mode; S.mode="scroll"; render(); setTimeout(()=>{window.print(); S.mode=m; render();},50); }
 
 /* ---------- In-app setup tool ---------- */
+/* setup guide links for a sensor family, per protocol where there are several */
+function setupLinks(f){
+  const u=CONFIG.SETUP_LINKS[f]; if(!u) return [];
+  const base=location.href.replace(/[#?].*$/,"").replace(/[^/]*$/,""), abs=x=>/^https?:/.test(x)?x:base+x;
+  if(typeof u==="string") return [[NAMES[f],abs(u)]];
+  return [...new Set(S.sensors.filter(s=>P[s.sku].family===f).map(s=>P[s.sku].proto))].filter(p=>u[p]).map(p=>[`${NAMES[f]} ${PROTO_LABEL[p]}`,abs(u[p])]);
+}
 function openSetup(f){
   const url=CONFIG.SETUP_LINKS[f]; if(!url) return;
   if(/\.pdf($|[?#])/i.test(url)){ window.open(url,"_blank","noopener"); track("setup_open",{family:f,pdf:true}); return; }
@@ -2143,7 +2155,7 @@ function guideData(){
   connections().forEach((c,i)=>sections.push({h:`Run ${i+1}: ${c.title}`,
     rows:c.wires.map(w=>[w.a, w.field&&w.field!==w.color?`${w.color} → splice → ${w.field}`:w.color, w.b]), note:c.note||""}));
   const fams=SENSOR_FAMILIES.filter(has);
-  if(fams.length) sections.push({h:"Sensor setup",rows:fams.map(f=>[NAMES[f],CONFIG.SETUP_LINKS[f]||"coming soon"])});
+  if(fams.length) sections.push({h:"Sensor setup",rows:fams.flatMap(f=>{ const L=setupLinks(f); return L.length?L:[[NAMES[f],"coming soon"]]; })});
   return {title:mailSubject("Quick Install Guide"),
           subtitle:[j.customer,j.site,j.address,new Date().toLocaleDateString()].filter(Boolean).join(" · "),
           appUrl:location.href.split("#")[0], sections};
@@ -2245,6 +2257,7 @@ function bind(){
   const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
+  W.querySelectorAll("[data-guide]").forEach(a=>a.onclick=()=>track("setup_open",{guide:a.dataset.guide}));
   const pr=W.querySelector("#previewReport"); if(pr) pr.onclick=openReport;
   if(STEPS[S.step].id==="configure") probePages();
   W.querySelectorAll("[data-delwire]").forEach(b=>b.onclick=()=>{const s=findS(b.dataset.delwire); s.wires.splice(+b.dataset.wi,1); save(); render();});
