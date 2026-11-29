@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 564 276" width="564" height="276" font-family="system-ui,Arial" role="img" aria-label="LTX-100 HART"><defs>
+  <linearGradient id="gRed" x1="0" x2="1"><stop offset="0" stop-color="#9e1414"/><stop offset=".35" stop-color="#e53935"/><stop offset=".6" stop-color="#d32f2f"/><stop offset="1" stop-color="#8e1212"/></linearGradient>
+  <linearGradient id="gSteel" x1="0" x2="1"><stop offset="0" stop-color="#8d949b"/><stop offset=".4" stop-color="#eef1f4"/><stop offset=".7" stop-color="#c3c8cd"/><stop offset="1" stop-color="#7d848b"/></linearGradient>
+  <linearGradient id="gRedV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9e1414"/><stop offset=".35" stop-color="#e53935"/><stop offset=".6" stop-color="#d32f2f"/><stop offset="1" stop-color="#8e1212"/></linearGradient>
+  <linearGradient id="gPipe" x1="0" x2="1"><stop offset="0" stop-color="#2f6fb3"/><stop offset=".45" stop-color="#8fc3ea"/><stop offset=".75" stop-color="#5b9bd5"/><stop offset="1" stop-color="#2c5f99"/></linearGradient>
+  <linearGradient id="gFrame" x1="0" x2="1"><stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#868c92"/></linearGradient>
+  <linearGradient id="gFace" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2c4f8f"/><stop offset="1" stop-color="#1b3466"/></linearGradient>
+  <linearGradient id="gAlu" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset="1" stop-color="#a9afb5"/></linearGradient>
+  <linearGradient id="gFlange" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e9ecef"/><stop offset="1" stop-color="#b9bfc5"/></linearGradient>
+</defs><rect x="4" y="4" width="556" height="268" rx="12" fill="#c62828" stroke="#7f1212" stroke-width="2"/>
+    <text x="130" y="152" text-anchor="middle" font-size="6.5" fill="#fff">Pwr</text><rect x="127" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/><text x="152" y="152" text-anchor="middle" font-size="6.5" fill="#fff">Com</text><rect x="149" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/><text x="174" y="152" text-anchor="middle" font-size="6.5" fill="#fff">Cell</text><rect x="171" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/><text x="196" y="152" text-anchor="middle" font-size="6.5" fill="#fff">LoRa</text><rect x="193" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/>
+    <rect x="24" y="150" width="84" height="34" rx="3" fill="#2a0707"/>
+    <text x="39" y="177" text-anchor="middle" font-size="27" font-family="ui-monospace,Menlo,monospace" fill="#ff5a5a" opacity=".45">8</text><text x="66" y="177" text-anchor="middle" font-size="27" font-family="ui-monospace,Menlo,monospace" fill="#ff5a5a" opacity=".45">8</text><text x="93" y="177" text-anchor="middle" font-size="27" font-family="ui-monospace,Menlo,monospace" fill="#ff5a5a" opacity=".45">8</text>
+    <text x="140" y="178" text-anchor="middle" font-size="8" fill="#fff">Menu</text><text x="178" y="178" text-anchor="middle" font-size="8" fill="#fff">Select</text>
+    <circle cx="140" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="140" cy="192" r="4.5" fill="#333"/>
+    <circle cx="178" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="178" cy="192" r="4.5" fill="#333"/>
+    <rect x="210" y="186" width="26" height="9" rx="4.5" fill="#cfd3d6" stroke="#555"/><text x="223" y="205" text-anchor="middle" font-size="6.5" fill="#fff">USB C</text>
+    <rect x="24" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="27" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="28" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(35.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">DC In</text><rect x="40" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="43" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="44" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(51.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">GND</text><rect x="56" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="59" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="60" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(67.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SHLD</text><rect x="21" y="77" width="54" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="48" y="133" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">Power</text><rect x="84" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="87" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="88" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(95.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">DC Out</text><rect x="100" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="103" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="104" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(111.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">B−</text><rect x="116" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="119" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="120" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(127.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">A+</text><rect x="132" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="135" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="136" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(143.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">GND</text><rect x="148" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="151" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="152" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(159.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SHLD</text><rect x="81" y="77" width="86" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="124" y="133" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">RS-485 1</text><rect x="176" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="179" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="180" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(187.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">DC Out</text><rect x="192" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="195" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="196" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(203.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">B−</text><rect x="208" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="211" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="212" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(219.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">A+</text><rect x="224" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="227" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="228" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(235.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">GND</text><rect x="240" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="243" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="244" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(251.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SHLD</text><rect x="173" y="77" width="86" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="216" y="133" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">RS-485 2</text><circle cx="272" cy="46" r="5" fill="#2f6fd6" stroke="#0d2a5a"/><circle cx="272" cy="66" r="5" fill="#2f6fd6" stroke="#0d2a5a"/>
+    <text x="272" y="36" text-anchor="middle" font-size="5.5" fill="#fff">BOOT</text><text x="272" y="80" text-anchor="middle" font-size="5.5" fill="#fff">RESET</text><rect x="286" y="16" width="104" height="218" rx="3" fill="#a3151a" stroke="#3a0707" stroke-width="1.5"/>
+        <rect x="318" y="182" width="40" height="12" fill="#141414"/>
+        <circle cx="300" cy="30" r="6" fill="#1a1a1a"/><circle cx="300" cy="30" r="2.4" fill="#555"/><circle cx="376" cy="30" r="6" fill="#1a1a1a"/><circle cx="376" cy="30" r="2.4" fill="#555"/><circle cx="300" cy="220" r="6" fill="#1a1a1a"/><circle cx="300" cy="220" r="2.4" fill="#555"/><circle cx="376" cy="220" r="6" fill="#1a1a1a"/><circle cx="376" cy="220" r="2.4" fill="#555"/>
+        <text x="338" y="210" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">HART</text>
+        <text x="338" y="172" text-anchor="middle" font-size="8" fill="#fff" opacity=".8">Expansion card 1</text><text x="330" y="34" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(+)</text><text x="346" y="34" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(−)</text><rect x="322" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="325" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="326" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(333.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">DC OUT</text><rect x="338" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="341" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="342" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(349.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SIGNAL</text><rect x="396" y="16" width="104" height="218" rx="3" fill="#a3151a" stroke="#3a0707" stroke-width="1.5"/>
+        <rect x="428" y="182" width="40" height="12" fill="#141414"/>
+        <circle cx="410" cy="30" r="6" fill="#1a1a1a"/><circle cx="410" cy="30" r="2.4" fill="#555"/><circle cx="486" cy="30" r="6" fill="#1a1a1a"/><circle cx="486" cy="30" r="2.4" fill="#555"/><circle cx="410" cy="220" r="6" fill="#1a1a1a"/><circle cx="410" cy="220" r="2.4" fill="#555"/><circle cx="486" cy="220" r="6" fill="#1a1a1a"/><circle cx="486" cy="220" r="2.4" fill="#555"/>
+        <text x="448" y="210" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">HART</text>
+        <text x="448" y="172" text-anchor="middle" font-size="8" fill="#fff" opacity=".8">Expansion card 2</text><text x="440" y="34" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(+)</text><text x="456" y="34" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(−)</text><rect x="432" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="435" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="436" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(443.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">DC OUT</text><rect x="448" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="451" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="452" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(459.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SIGNAL</text><rect x="512" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="515" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="516" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(523.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SHLD</text><rect x="528" y="40" width="16" height="34" fill="#a9afb5" stroke="#555"/><rect x="531" y="43" width="10" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="532" y="59" width="8" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(539.2,80) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">SHLD</text><rect x="509" y="77" width="38" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="528" y="133" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">Shield</text>
+    <rect x="26" y="226" width="26" height="24" rx="2" fill="#1d1d1d" stroke="#888"/><circle cx="39" cy="238" r="5" fill="#444"/>
+    <text x="58" y="236" font-size="6.5" fill="#fff">Power</text><text x="58" y="245" font-size="6.5" fill="#fff">(9V–30V)</text>
+    <rect x="120" y="226" width="40" height="34" rx="2" fill="#d9dcdf" stroke="#555"/><rect x="128" y="234" width="24" height="18" fill="#222"/>
+    <text x="546" y="258" text-anchor="end" font-size="22" fill="#fff">LTX-100</text></svg>
