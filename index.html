@@ -1,4 +1,4 @@
-<!-- Version 23 — BST Installer App -->
+<!-- Version 25 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -68,6 +68,7 @@ input[type=text]:focus,input[type=email]:focus,select:focus{outline:2px solid va
   padding:10px 14px calc(10px + var(--safe-b));display:flex;gap:10px}
 .btn{border:0;border-radius:12px;padding:14px 16px;font-weight:700;background:var(--line)}
 .btn.primary{background:var(--accent);color:#1b1206;flex:1}
+.btn.green,.btn.primary.green{background:#1f9d55;color:#fff}
 .btn.primary:active{background:var(--accent-d)}
 .btn.ghost{background:transparent;border:1px solid var(--line)}
 .btn.sm{padding:8px 12px;font-size:14px;border-radius:10px}
@@ -403,7 +404,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "23"
+  APP_VERSION: "25"
 };
 
 /* =========================================================
@@ -579,7 +580,7 @@ function snapshotData(){
       builtin_wire:s.factory?s.factory.map(w=>({color:w.color, job:PUR[w.purpose]?.label||w.purpose})):null,
       wires:s.wires.map(w=>({color:w.color, job:PUR[w.purpose]?.label||w.purpose}))})),
     added_wires: S.added.map(a=>({color:a.color, job:PUR[a.purpose]?.label||a.purpose})),
-    my_wire: S.mywire, cables: S.cables, finished: S.finished, steps_done: S.log.map(l=>l.id),
+    my_wire: S.mywire, cables: S.cables, finished: S.finished, steps_done: S.log.map(l=>l.id), notes: S.notes||"",
     bench_seconds: S.bench.seconds, checks: S.checks, email: S.email||S.job.installerEmail||""
   };
 }
@@ -609,18 +610,18 @@ window.addEventListener("online", flush);
 function icon(name){
   const s='stroke="#14202e" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"';
   const I={
-    radar:`<rect x="14" y="20" width="20" height="22" rx="4" ${s} fill="#e8ebef"/><rect x="18" y="12" width="12" height="8" ${s}/><path d="M14 24h20" stroke="#e53935" stroke-width="3"/><path d="M24 4v8" ${s}/>`,
-    radar2:`<rect x="12" y="22" width="24" height="18" rx="3" ${s} fill="#e8ebef"/><path d="M16 22l3-10h10l3 10" ${s}/><path d="M24 4v8" ${s}/>`,
-    loadcell:`<path d="M24 8 L41 38 H7 Z" ${s} fill="#e8ebef"/><circle cx="24" cy="8" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/><circle cx="7" cy="38" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/><circle cx="41" cy="38" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/>`,
-    bob:`<rect x="14" y="4" width="20" height="12" rx="2" ${s} fill="#e8ebef"/><path d="M24 16v16" ${s} stroke-dasharray="2 3"/><path d="M18 32h12l-3 12h-6z" ${s} fill="#f28c1b"/>`,
-    ltxcell:`<rect x="6" y="18" width="36" height="24" rx="3" ${s} fill="#c62828"/><path d="M34 18V4" ${s}/><rect x="11" y="24" width="12" height="6" fill="#fff"/>`,
-    ltxeth:`<rect x="6" y="14" width="36" height="24" rx="3" ${s} fill="#c62828"/><rect x="18" y="38" width="12" height="7" ${s} fill="#fff"/><rect x="11" y="20" width="12" height="6" fill="#fff"/>`,
-    display:`<rect x="6" y="8" width="36" height="28" rx="3" ${s} fill="#e8ebef"/><rect x="11" y="13" width="26" height="12" fill="#14202e"/><text x="24" y="23" font-size="9" text-anchor="middle" fill="#7cff7c" font-family="monospace">88.8</text><path d="M18 36v6h12v-6" ${s}/>`,
+    radar:`<rect x="14" y="20" width="20" height="22" rx="4" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><rect x="18" y="12" width="12" height="8" ${s}/><path d="M14 24h20" stroke="#e53935" stroke-width="3"/><path d="M24 4v8" ${s}/>`,
+    radar2:`<rect x="12" y="22" width="24" height="18" rx="3" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><path d="M16 22l3-10h10l3 10" ${s}/><path d="M24 4v8" ${s}/>`,
+    loadcell:`<path d="M24 8 L41 38 H7 Z" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><circle cx="24" cy="8" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/><circle cx="7" cy="38" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/><circle cx="41" cy="38" r="4" fill="#f28c1b" stroke="#14202e" stroke-width="2"/>`,
+    bob:`<rect x="14" y="4" width="20" height="12" rx="2" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><path d="M24 16v16" ${s} stroke-dasharray="2 3"/><path d="M18 32h12l-3 12h-6z" ${s.replace(' fill="none"',"")} fill="#f28c1b"/>`,
+    ltxcell:`<rect x="6" y="18" width="36" height="24" rx="3" ${s.replace(' fill="none"',"")} fill="#c62828"/><path d="M34 18V4" ${s}/><rect x="11" y="24" width="12" height="6" fill="#fff"/>`,
+    ltxeth:`<rect x="6" y="14" width="36" height="24" rx="3" ${s.replace(' fill="none"',"")} fill="#c62828"/><rect x="18" y="38" width="12" height="7" ${s.replace(' fill="none"',"")} fill="#fff"/><rect x="11" y="20" width="12" height="6" fill="#fff"/>`,
+    display:`<rect x="6" y="8" width="36" height="28" rx="3" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><rect x="11" y="13" width="26" height="12" fill="#14202e"/><text x="24" y="23" font-size="9" text-anchor="middle" fill="#7cff7c" font-family="monospace">88.8</text><path d="M18 36v6h12v-6" ${s}/>`,
     terminal:`<rect x="4" y="14" width="40" height="20" rx="2" ${s}/><rect x="5" y="15" width="10" height="18" fill="#5b5f66"/><rect x="15" y="15" width="10" height="18" fill="#f0521d"/><rect x="25" y="15" width="9" height="18" fill="#1e88f0"/><rect x="34" y="15" width="9" height="18" fill="#fff"/>`,
-    psu:`<rect x="12" y="4" width="24" height="40" rx="2" ${s} fill="#e8ebef"/><path d="M16 12h16M16 36h16" ${s}/><path d="M25 18l-4 7h6l-4 7" stroke="#f28c1b" stroke-width="2.4" fill="none"/>`,
-    chiyu:`<rect x="6" y="14" width="36" height="20" rx="3" ${s} fill="#e8ebef"/><circle cx="14" cy="24" r="3" fill="#2e9e44"/><rect x="28" y="20" width="10" height="8" ${s}/>`,
+    psu:`<rect x="12" y="4" width="24" height="40" rx="2" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><path d="M16 12h16M16 36h16" ${s}/><path d="M25 18l-4 7h6l-4 7" stroke="#f28c1b" stroke-width="2.4" fill="none"/>`,
+    chiyu:`<rect x="6" y="14" width="36" height="20" rx="3" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><circle cx="14" cy="24" r="3" fill="#2e9e44"/><rect x="28" y="20" width="10" height="8" ${s}/>`,
     c50:`<rect x="8" y="8" width="32" height="32" rx="4" stroke="#14202e" stroke-width="2.2" fill="#e8ebef"/><text x="24" y="29" font-size="12" font-weight="800" text-anchor="middle" fill="#14202e" font-family="system-ui,Arial">C50</text>`,
-    usb:`<rect x="4" y="18" width="16" height="12" rx="2" ${s} fill="#e8ebef"/><path d="M20 24h10" ${s}/><rect x="30" y="19" width="14" height="10" rx="2" ${s}/><rect x="40" y="21" width="4" height="6" fill="#14202e"/>`
+    usb:`<rect x="4" y="18" width="16" height="12" rx="2" ${s.replace(' fill="none"',"")} fill="#e8ebef"/><path d="M20 24h10" ${s}/><rect x="30" y="19" width="14" height="10" rx="2" ${s}/><rect x="40" y="21" width="4" height="6" fill="#14202e"/>`
   };
   return `<svg viewBox="0 0 48 48" aria-hidden="true">${I[name]||""}</svg>`;
 }
@@ -647,6 +648,7 @@ const STEPS = [
   {id:"start",     title:"Start",               render:rStart},
   {id:"order",     title:"What's in the order", render:rOrder},
   {id:"confirm",   title:"Your order",          render:rConfirm},
+  {id:"benchprep", title:"Bench prep",          render:rBenchPrep},
   {id:"unbox",     title:"Unbox & name vessels",render:rUnbox},
   {id:"bench",     title:"Power & bench setup", render:rBench},
   {id:"configure", title:"Configure sensors",   render:rConfigure},
@@ -680,6 +682,7 @@ function render(){
   const nb=document.getElementById("nextBtn");
   nb.textContent = S.step===STEPS.length-1 ? "Finish install and send report" : (S.step===0?"Start install":"Next");
   const blk = blocker(); nb.disabled = !!blk; nb.title = blk||"";
+  nb.classList.toggle("green", STEPS[S.step].id==="confirm");
   document.getElementById("stepNav").innerHTML = STEPS.map((x,i)=>
     `<button class="${i===S.step?'on':''} ${i<S.step?'done':''}" data-go="${i}"><span class="n">${i<S.step?'✓':i+1}</span>${x.title}</button>`).join("")+
     `<div class="muted" style="padding:10px 12px;font-size:12px">Version ${CONFIG.APP_VERSION}</div>`;
@@ -774,6 +777,45 @@ function rOrder(){
 }
 
 /* ---------- Step: your order (confirm) ---------- */
+/* ---------- Bench prep message ---------- */
+function benchArt(){
+  return `<svg viewBox="0 0 360 230" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" role="img" aria-label="A coffee cup, a yellow sheet and an open BinMaster box on a bench" style="width:100%;height:auto;display:block">
+    <defs><linearGradient id="bp_wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c9935a"/><stop offset="1" stop-color="#a06b37"/></linearGradient>
+      <linearGradient id="bp_box" x1="0" x2="1"><stop offset="0" stop-color="#c8a46e"/><stop offset="1" stop-color="#b48c55"/></linearGradient></defs>
+    <rect x="0" y="0" width="360" height="230" rx="14" fill="#eef3f8"/>
+    <rect x="22" y="22" width="86" height="64" rx="4" fill="#cfe5f6" stroke="#9aa3ad" stroke-width="2"/><path d="M65,22 v64 M22,54 h86" stroke="#9aa3ad" stroke-width="2"/>
+    <circle cx="94" cy="36" r="8" fill="#f6c84a" opacity=".9"/>
+    <path d="M0,170 L360,170 L360,230 L0,230 Z" fill="url(#bp_wood)"/><path d="M0,170 h360" stroke="#8a5a2b" stroke-width="3"/>
+    <path d="M30,196 h90 M160,210 h120 M60,220 h60" stroke="#8a5a2b" stroke-width="1.2" opacity=".5"/>
+    <path d="M178,96 L306,96 L306,172 L178,172 Z" fill="url(#bp_box)" stroke="#7a5a2b" stroke-width="2"/>
+    <path d="M178,96 L150,70 L262,70 L306,96 Z" fill="#d8b47c" stroke="#7a5a2b" stroke-width="2"/>
+    <path d="M306,96 L334,62 L334,128 L306,150" fill="#c59c62" stroke="#7a5a2b" stroke-width="2"/>
+    <path d="M178,96 L164,60 L238,58" fill="none" stroke="#7a5a2b" stroke-width="2"/>
+    <rect x="186" y="80" width="28" height="22" rx="3" fill="#c62828"/><rect x="220" y="76" width="40" height="26" rx="4" fill="#bfc4c9" stroke="#6b7277"/>
+    <rect x="266" y="82" width="22" height="20" rx="3" fill="#d42020"/>
+    <rect x="196" y="122" width="92" height="26" rx="3" fill="#fff"/>
+    <text x="242" y="140" text-anchor="middle" font-size="15" font-weight="900" fill="#c8102e" font-style="italic">BinMaster</text>
+    <g transform="rotate(-8 112 168)"><rect x="84" y="138" width="62" height="40" rx="2" fill="#f7e36a" stroke="#c9b037"/>
+      ${[146,152,158,164,170].map((yy,i)=>`<rect x="90" y="${yy}" width="${i===4?28:48}" height="2.2" rx="1" fill="#8a7a1a" opacity=".7"/>`).join("")}</g>
+    <path d="M30,128 h44 l-5,42 h-34 z" fill="#fff" stroke="#14202e" stroke-width="2.2"/>
+    <path d="M74,138 q16,2 12,16 q-3,8 -14,8" fill="none" stroke="#14202e" stroke-width="2.2"/>
+    <ellipse cx="52" cy="128" rx="22" ry="4" fill="#6b3f1f" stroke="#14202e" stroke-width="2"/>
+    <path d="M42,118 q-6,-10 2,-18 M54,116 q-6,-10 2,-18 M66,118 q-6,-10 2,-18" fill="none" stroke="#9aa3ad" stroke-width="2" stroke-linecap="round"/>
+  </svg>`;
+}
+function rBenchPrep(){
+  return `
+  <div class="card" style="padding:10px">${benchArt()}</div>
+  <h2>The biggest time saver for installers is bench prep.</h2>
+  <p style="font-size:17px;margin:6px 0 14px">From a warm office (bench)… <b>wire devices, configure sensors, and confirm readings.</b></p>
+  <div class="card"><h3>Why?</h3>
+    <ul class="verify">
+      <li><span style="color:var(--ok);font-weight:900">✓</span><span>Eliminate ladder climbs</span></li>
+      <li><span style="color:var(--ok);font-weight:900">✓</span><span>Easily connect</span></li>
+      <li><span style="color:var(--ok);font-weight:900">✓</span><span>Avoid wind and weather</span></li>
+      <li><span style="color:var(--ok);font-weight:900">✓</span><span>Dial in just the right settings</span></li>
+    </ul></div>`;
+}
 function rConfirm(){
   const items=PRODUCTS.filter(p=>q(p.sku));
   const cu=commsUsed(), nu=netUsed(), warn=[];
@@ -795,7 +837,7 @@ function rConfirm(){
   </div></div>
   ${warn.map(w=>`<div class="callout warn">${w}</div>`).join("")}
   <button class="btn primary" style="width:100%;margin-bottom:10px" id="ovOpen">System Diagram</button>
-  <button class="btn primary" style="width:100%;margin-bottom:10px" id="goConfigure">Configure your sensors</button>
+  <button class="btn primary green" style="width:100%;margin-bottom:10px" id="goConfigure">Configure your sensors</button>
   <button class="btn ghost" style="width:100%" data-goto="1">Edit order</button>`;
 }
 
@@ -1449,7 +1491,7 @@ function setupFormCard(){
 
 /* ---------- Step: install on the bins ---------- */
 function rInstall(){
-  const base=rPlace().replace("<h2>Where to mount the sensor</h2>","<h2>Install on the bins</h2>").replace('<p class="sub">On the bin roof, in the green ring.</p>','<p class="sub">Mount each sensor on its bin roof, in the green ring.</p><div class="callout warn"><b>Did you know 95 percent of water infiltration happens through conduits?</b> Water ruins sensors. Plan to prevent water infiltration now.</div>');
+  const base=rPlace().replace("<h2>Where to mount the sensor</h2>","<h2>Install on the bins</h2>").replace('<p class="sub">On the bin roof, in the green ring.</p>','<p class="sub">Mount each sensor on its bin roof, in the green ring.</p>');
   return base+problemsCard()+`
   <div class="card"><h3>Want a step-by-step illustration?</h3>
     <p class="muted" style="margin:0 0 10px">Every product on one drawing, with each wire connected and labelled.</p>
@@ -1601,7 +1643,6 @@ function openWalk(){
   box.innerHTML=`<div style="max-width:560px;margin:0 auto;padding:14px">
     <p class="muted" style="margin:0 0 8px">Every product and wire for this install. Swipe sideways to see it all, pinch to zoom.</p>
     <div class="card diagram sysd" style="padding:6px">${systemDevSVG()}</div>
-    <div class="card"><b>Wire IDs</b><div style="margin-top:6px">${ids.map(id=>`<div style="padding:3px 0"><span class="wid">${id}</span>${WIRE_ID_MEANING[id]||""}</div>`).join("")}</div></div>
     <div class="card"><b>Mounting</b><ul style="margin:6px 0 0;padding-left:20px"><li>1/3 to 1/2 of the way from the sidewall to the center</li><li>Away from fill streams</li><li>Clear of ladders, braces and other structures</li></ul></div>
     <button class="btn primary" style="width:100%;margin:6px 0 24px" id="walkDone">Done — everything is installed</button></div>`;
   box.style.scrollSnapType="none";
@@ -1741,8 +1782,28 @@ function rDone(){
   <div class="card"><h3>${ok===v.length?"✓ Verified":"Checks"} <span class="muted" style="font-weight:400">${ok} of ${v.length}</span></h3>
     <ul class="verify">${v.map(([t,y])=>`<li><span style="color:${y?"var(--ok)":"var(--mute)"};font-weight:900">${y?"✓":"○"}</span><span>${t}</span></li>`).join("")}</ul></div>
   ${S.bench.seconds?`<div class="card"><b>Install time:</b> ${fmtTime(S.bench.seconds)}</div>`:""}
+  <div class="card"><h3>Notes</h3>
+    <p class="muted" style="margin:0 0 8px">Type, or tap 🎤 to speak. These go in the report.</p>
+    <textarea id="notes" rows="5" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical" placeholder="e.g. Customer wants alerts at 20%. Conduit sealed at bin 3.">${esc(S.notes||"")}</textarea>
+    <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="micBtn">🎤 Speak a note</button><span class="muted" id="micStatus" style="font-size:13px"></span></div>
+  </div>
   <button class="btn ghost" style="width:100%;margin-bottom:10px" id="previewReport">Preview the report</button>
   <button class="btn ghost" style="width:100%" id="nextInstall">+ Start next install</button>`;
+}
+
+/* Voice notes: the browser's speech recognition where available; otherwise the keyboard's own mic works too */
+let rec=null;
+function dictate(){
+  const st=document.getElementById("micStatus"), ta=document.getElementById("notes"), SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){ st.textContent="Tap the box and use the mic on your keyboard."; ta.focus(); return; }
+  if(rec){ rec.stop(); return; }
+  rec=new SR(); rec.lang="en-US"; rec.interimResults=false; rec.continuous=true;
+  const base=ta.value; let said="";
+  rec.onresult=e=>{ for(let i=e.resultIndex;i<e.results.length;i++) if(e.results[i].isFinal) said+=(said?" ":"")+e.results[i][0].transcript.trim();
+    ta.value=(base?base.replace(/\s*$/,"")+"\n":"")+said; S.notes=ta.value; save(); };
+  rec.onerror=e=>{ st.textContent=e.error==="not-allowed"?"Microphone permission was denied.":"Couldn't hear that. Try again or type."; };
+  rec.onend=()=>{ rec=null; document.getElementById("micBtn").textContent="🎤 Speak a note"; if(!st.textContent.startsWith("Couldn")&&!st.textContent.startsWith("Micro")) st.textContent=""; track("voice_note"); };
+  rec.start(); st.textContent="Listening… tap Stop when done."; document.getElementById("micBtn").textContent="■ Stop";
 }
 
 /* ---------- Installer report (BinMaster) ---------- */
@@ -1789,6 +1850,7 @@ ${S.sensors.map((s,i)=>`<tr><td>${i+1}</td><td>${P[s.sku].name} ${P[s.sku].varia
 <h2>Equipment</h2><div class="parts">${items.map(p=>`<div class="part">${prodPic(p)}<div><b>${q(p.sku)}×</b> ${p.name} ${p.variant}</div></div>`).join("")}</div>
 <h2>System Diagram</h2>
 <div class="diagram" style="margin-top:12px">${systemDevSVG(true)}</div>
+${S.notes?`<h2>Notes</h2><p style="white-space:pre-wrap">${esc(S.notes)}</p>`:""}
 <h2>Steps taken</h2><table>${steps.map(l=>`<tr><td>✓ ${esc(l.title)}</td><td style="text-align:right;color:#6b7a8c">${when(l.at)}</td></tr>`).join("")||"<tr><td>—</td></tr>"}</table>
 <div class="foot">Generated by the BST Installer app · Version ${CONFIG.APP_VERSION}</div>
 </div></body></html>`;
@@ -1819,8 +1881,8 @@ function openOverview(){
     <div class="card"><b>${esc(S.job.customer||"")}</b> ${S.job.site?"· "+esc(S.job.site):""}<div class="muted" style="font-size:13px">${PRODUCTS.filter(p=>q(p.sku)).map(p=>`${q(p.sku)}× ${p.name} ${p.variant}`).join(" · ")}</div></div>
     <div class="card diagram sysd" style="padding:6px">${systemDevSVG()}</div>
     ${problemsCard()}`;
-  document.getElementById("ovStatus").textContent="";
   document.getElementById("ovsheet").classList.remove("hidden"); document.body.style.overflow="hidden";
+  prepOverviewPDF();
   track("overview_open");
 }
 function closeOverview(){ document.getElementById("ovsheet").classList.add("hidden"); document.body.style.overflow=""; }
@@ -1847,8 +1909,19 @@ function buildPDF(pages){
 const loadImg=src=>new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=src; });
 async function svgImage(svg){
   const m=svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), w=+m[1], h=+m[2];
-  const fixed=svg.replace(/style="[^"]*"/,"").replace("<svg ",`<svg width="${w}" height="${h}" `);
-  return {im:await loadImg("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(fixed)), w, h};
+  // stand-alone SVG: explicit size, namespace on every nested <svg>, no page styling
+  // drop any attribute written twice on one tag (fine in a web page, fatal in an SVG image)
+  const dedupe=t=>t.replace(/<([a-zA-Z][\w:-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/g,(m0,tag,attrs,sl)=>{
+    const seen=new Map(); (attrs.match(/[\w:-]+="[^"]*"/g)||[]).forEach(p=>{ const k=p.slice(0,p.indexOf("=")); seen.delete(k); seen.set(k,p); });
+    return `<${tag}${[...seen.values()].map(p=>" "+p).join("")}${sl?" /":""}>`; });
+  const fixed=dedupe(svg.replace(/style="[^"]*"/,"").replace("<svg ",`<svg width="${w}" height="${h}" `)
+    .replace(/<svg(?![^>]*xmlns=)/g,'<svg xmlns="http://www.w3.org/2000/svg"'));
+  const tries=[()=>URL.createObjectURL(new Blob([fixed],{type:"image/svg+xml;charset=utf-8"})),
+               ()=>"data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(fixed))),
+               ()=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(fixed)];
+  let last;
+  for(const t of tries){ try{ const im=await loadImg(t()); if(im.decode) await im.decode().catch(()=>{}); return {im,w,h}; }catch(e){ last=e; } }
+  throw new Error("drawing could not be converted ("+(last&&last.type||"load error")+")");
 }
 async function overviewPDF(){
   const PW=1275, PH=1650, M=70, pages=[];    // 150 dpi
@@ -1886,24 +1959,43 @@ async function overviewPDF(){
 }
 const pdfName=()=>`System Diagram - ${(S.job.site||S.job.customer||"BinMaster").replace(/[^\w\- ]+/g,"").trim()}.pdf`;
 function saveBlob(blob,name){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
-async function mailOverview(){
-  const st=document.getElementById("ovStatus"); st.textContent="Making the PDF…";
-  try{
-    const blob=await overviewPDF(), file=new File([blob],pdfName(),{type:"application/pdf"});
-    const subject=mailSubject("System Diagram");
-    const text=`System diagram for ${S.job.site||S.job.customer||"this install"} (PDF attached).\n\n${problemsText()}\n\nBinCloud setup form: ${SETUP_FORM}`;
-    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
-      try{ await navigator.share({title:subject,text,files:[file]}); st.textContent="Sent ✓"; track("overview_pdf",{via:"share"}); return; }
-      catch(e){ if(e.name==="AbortError"){ st.textContent=""; return; } }
-    }
-    saveBlob(blob,file.name);
-    st.textContent="PDF saved. Your mail app is opening — attach the PDF from your downloads.";
-    track("overview_pdf",{via:"download"});
-    setTimeout(()=>{ location.href=`mailto:${encodeURIComponent(S.job.installerEmail||"")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`; },600);
-  }catch(e){ st.textContent="Couldn't make the PDF on this device."; }
+let ovBlob=null, ovErr=null, ovJob=null;
+function prepOverviewPDF(){
+  ovBlob=null; ovErr=null;
+  const mailB=document.getElementById("ovMail"), saveB=document.getElementById("ovSave"), st=document.getElementById("ovStatus");
+  mailB.disabled=saveB.disabled=true; st.textContent="Preparing the PDF…";
+  const job=ovJob=overviewPDF().then(b=>{ if(job!==ovJob) return; ovBlob=b; st.textContent="PDF ready."; })
+    .catch(e=>{ if(job!==ovJob) return; ovErr=e; st.textContent="Couldn't make the PDF here ("+(e&&e.message||e)+"). Tap Save PDF to print it instead."; track("overview_pdf_fail",{msg:String(e&&e.message||e)}); })
+    .finally(()=>{ if(job===ovJob){ mailB.disabled=!ovBlob; saveB.disabled=false; } });
 }
-async function saveOverview(){ const st=document.getElementById("ovStatus"); st.textContent="Making the PDF…";
-  try{ saveBlob(await overviewPDF(),pdfName()); st.textContent="PDF saved."; track("overview_pdf",{via:"save"}); }catch(e){ st.textContent="Couldn't make the PDF on this device."; } }
+function overviewMailText(){ return `System diagram for ${S.job.site||S.job.customer||"this install"} (PDF attached).\n\n${problemsText()}\n\nBinCloud setup form: ${SETUP_FORM}`; }
+function mailOverview(){                       // runs straight from the tap, so the share sheet is allowed
+  const st=document.getElementById("ovStatus"); if(!ovBlob){ st.textContent="The PDF isn't ready yet."; return; }
+  const file=new File([ovBlob],pdfName(),{type:"application/pdf"}), subject=mailSubject("System Diagram"), text=overviewMailText();
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({title:subject,text,files:[file]})
+      .then(()=>{ st.textContent="Sent ✓"; track("overview_pdf",{via:"share"}); })
+      .catch(e=>{ if(e.name!=="AbortError"){ st.textContent="Sharing didn't open ("+e.name+"). Saving the PDF instead."; saveBlob(ovBlob,file.name); } });
+    return;
+  }
+  saveBlob(ovBlob,file.name);
+  st.textContent="PDF saved. Your mail app is opening — attach the PDF from your downloads.";
+  track("overview_pdf",{via:"download"});
+  setTimeout(()=>{ location.href=`mailto:${encodeURIComponent(S.job.installerEmail||"")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`; },600);
+}
+function saveOverview(){
+  const st=document.getElementById("ovStatus");
+  if(ovBlob){ saveBlob(ovBlob,pdfName()); st.textContent="PDF saved."; track("overview_pdf",{via:"save"}); return; }
+  // fallback: the phone's own print-to-PDF of a letter page
+  const w=window.open("","_blank"); if(!w){ st.textContent="Allow pop-ups to print the PDF."; return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(mailSubject("System Diagram"))}</title>
+    <style>@page{size:letter;margin:.5in}body{font-family:system-ui,Arial;color:#14202e}svg{width:100%;height:auto}.pb{page-break-before:always}</style></head><body>
+    <h2 style="margin:0">System Diagram</h2><div>${esc([S.job.customer,S.job.site].filter(Boolean).join(" · "))}</div>${systemDevSVG(true)}
+    <div class="pb"></div><h2>Top 3 installation problems to avoid</h2><ol>${PROBLEMS.map(p=>`<li><b>${p[0]}</b> ${p[1]}</li>`).join("")}</ol>
+    <img src="${LOS_IMG}" style="width:100%"><p>BinCloud setup form: ${SETUP_FORM}</p>
+    <script>setTimeout(()=>print(),400)<\/script></body></html>`);
+  w.document.close(); track("overview_pdf",{via:"print"});
+}
 
 function closeReport(){ document.getElementById("rsheet").classList.add("hidden"); document.body.style.overflow=""; }
 async function sendReport(){
@@ -2149,6 +2241,8 @@ function bind(){
   const wb=W.querySelector("#walkBtn"); if(wb) wb.onclick=openWalk;
   const ob=W.querySelector("#ovOpen"); if(ob) ob.onclick=openOverview;
   const gb=W.querySelector("#geoBtn"); if(gb) gb.onclick=useLocation;
+  const nt=W.querySelector("#notes"); if(nt) nt.oninput=()=>{ S.notes=nt.value; save(); };
+  const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
   const pr=W.querySelector("#previewReport"); if(pr) pr.onclick=openReport;
