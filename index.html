@@ -1,4 +1,4 @@
-<!-- Version 12 — BST Installer App -->
+<!-- Version 14 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -117,6 +117,7 @@ input[type=text]:focus,input[type=email]:focus,select:focus{outline:2px solid va
 /* diagram */
 .diagram{width:100%;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
 .diagram svg{display:block;min-width:720px;width:100%;height:auto}
+.diagram.sysd svg{min-width:0}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:22px;height:6px;border-radius:3px;display:inline-block;border:1px solid #0002}
@@ -386,7 +387,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "12"
+  APP_VERSION: "14"
 };
 
 /* =========================================================
@@ -466,7 +467,9 @@ const ROLE_SETS = { modbus4:["pwr","gnd","rs_a","rs_b"], loop2:["pwr","gnd"], lo
 const SKU_ROLES = { cncr_modbus:"modbus4", ncr_modbus:"modbus4", smartbob:"modbus4",
                     cncr_hart:"loop2", cncr_420:"loop2", ncr_hart:"loop2", ncr_420:"loop2", bintrac:"loadcell" };
 /* BinMaster standard Modbus colours (LTX Modbus sensor drawing) — offered as a one-tap shortcut only */
-const STD_COLORS = { modbus4:{pwr:"brown",gnd:"blue",rs_a:"black",rs_b:"white"} };
+const STD_COLORS = { modbus4:{pwr:"brown",gnd:"blue",rs_a:"black",rs_b:"white"}, loop2:{pwr:"brown",gnd:"blue"},
+                     loadcell:{exc_p:"red",exc_m:"black",sig_p:"green",sig_m:"white"} };
+const STD_CABLES = { psdc:{pwr:"red",gnd:"black"}, ltx:{pwr:"brown",gnd:"blue",rs_a:"black",rs_b:"white"} };
 const sensorRoles = sku => ROLE_SETS[SKU_ROLES[sku]]||[];
 /* Short wire IDs shown on the drawings and in the wire key */
 const WIRE_ID = {pwr:"+P", gnd:"−G", rs_a:"485+", rs_b:"485−", exc_p:"E+", exc_m:"E−", sig_p:"S+", sig_m:"S−"};
@@ -485,14 +488,15 @@ const fresh = () => ({
   started: new Date().toISOString(),
   job:{customer:"",site:"",address:"",installer:"",installerEmail:""},
   added:[], bench:{start:null,end:null,seconds:null}, pick:"cncr",
-  cables:{psdc:{pwr:"",gnd:""}, ltx:{pwr:"",gnd:"",rs_a:"",rs_b:""}}, log:[], finished:null,
+  cables:JSON.parse(JSON.stringify(STD_CABLES)), log:[], finished:null,
   qty:{}, comm:null, net:null,
   sensors:[], checks:{}, step:0, mode:"wizard"
 });
 let S = load();
 function load(){ try{ const o=Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY))||{});
   o.job=Object.assign(fresh().job,o.job||{}); o.added=(o.added||[]).filter(a=>a&&a.purpose!==undefined); o.bench=o.bench||{start:null,end:null,seconds:null};
-  o.cables=Object.assign(fresh().cables,o.cables||{}); o.log=o.log||[]; return o; }catch(e){ return fresh(); } }
+  o.cables=o.cables||{}; Object.keys(STD_CABLES).forEach(k=>{ o.cables[k]=o.cables[k]||{}; Object.entries(STD_CABLES[k]).forEach(([r,c])=>{ if(!o.cables[k][r]) o.cables[k][r]=c; }); });
+  o.log=o.log||[]; return o; }catch(e){ return fresh(); } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 
 const q = s => S.qty[s]||0;
@@ -510,7 +514,8 @@ function syncSensors(){
         vessel:"", yellow:false, cable:"", splice:false, configured:false, wires:[]};
       // fixed wire list for this sensor type; keep any colours already picked
       const old = sn.wires||[];
-      sn.wires = sensorRoles(p.sku).map(r=>({purpose:r, color:(old.find(w=>w.purpose===r)||{}).color||""}));
+      const std=STD_COLORS[SKU_ROLES[p.sku]]||{};
+      sn.wires = sensorRoles(p.sku).map(r=>({purpose:r, color:(old.find(w=>w.purpose===r)||{}).color||std[r]||""}));
       sn.splice=false;
       out.push(sn);
     }
@@ -745,7 +750,6 @@ function rUnbox(){
   if(!S.sensors.length) return noSensors();
   return `
   <h2>Open the boxes</h2>
-  <div class="callout"><b>Photo of yellow sheet and/or sensor serial and PIN:</b> snap one for each sensor. It's saved with that sensor and its vessel name, and goes in your email recap.</div>
   ${S.sensors.map((s,i)=>`
   <div class="card">
     <div class="sensorhead">${prodPic(P[s.sku])}<div class="grow"><b>${sensorLabel(s,i)}</b></div>${s.photo?'<span class="pill ok">Photo ✓</span>':""}</div>
@@ -755,7 +759,7 @@ function rUnbox(){
         <div class="cap">${esc(s.vessel||"Vessel not named")} · ${P[s.sku].name} ${P[s.sku].variant}</div></div>
       <div class="photo acts"><label class="btn ghost sm" style="cursor:pointer">Retake<input type="file" accept="image/*" capture="environment" data-photoin="${s.id}" hidden></label>
         <button class="btn ghost sm" data-photodel="${s.id}">Remove</button></div>`
-     :`<label class="photobtn">📷 Photo of yellow sheet and/or serial &amp; PIN<input type="file" accept="image/*" capture="environment" data-photoin="${s.id}" hidden></label>`}
+     :`<label class="photobtn">📷 Take a pic of the yellow sheet with serial number and PIN<input type="file" accept="image/*" capture="environment" data-photoin="${s.id}" hidden></label>`}
   </div>`).join("")}
   <datalist id="dl_vessel">${(recent().vessel||[]).map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
 }
@@ -775,7 +779,6 @@ function dupWarn(colors){
 function cableCard(k,title,sub,roles,pic){
   return `<div class="card"><div class="sensorhead">${pic||""}<div class="grow"><b>${title}</b><div class="muted">${sub}</div></div></div>
     ${roles.map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.cables[k][r], `data-cable="${k}" data-role="${r}"`)).join("")}
-    ${roles.length===4?`<button class="btn ghost sm" style="margin-top:8px" data-stdcable="${k}">Use BinMaster standard colours</button>`:""}
     ${dupWarn(roles.map(r=>S.cables[k][r]))}</div>`;
 }
 function cableCards(){
@@ -790,14 +793,13 @@ function rWires(){
   if(!S.sensors.length && !has("psdc")) return noSensors();
   return `
   <h2>Identify the wires</h2>
-  <p class="sub">Pick the colour of each wire as it reaches the terminals. The drawings on the next screen use these colours.</p>
+  <p class="sub">BinMaster standard colours are filled in. Change any wire that's a different colour on your install.</p>
   ${S.sensors.map((s,i)=>{
     const roles=sensorRoles(s.sku), set=SKU_ROLES[s.sku], twins=S.sensors.filter(x=>x.sku===s.sku).length>1;
     return `<div class="card">
     <div class="sensorhead">${prodPic(P[s.sku])}<div class="grow"><b>${sensorLabel(s,i)}</b><div class="muted">${esc(s.vessel)||"Vessel not named"}</div></div></div>
     ${s.wires.map((w,wi)=>roleRow(`<span class="wid">${wireIdOf(w.purpose)}</span>${roleLabel(w.purpose)}`, w.color, `data-wire="${s.id}" data-wi="${wi}" data-k="color"`)).join("")}
     <div class="row" style="flex-wrap:wrap;margin-top:8px">
-      ${STD_COLORS[set]?`<button class="btn ghost sm" data-std="${s.id}">Use BinMaster standard colours</button>`:""}
       ${twins?`<button class="btn ghost sm" data-copyall="${s.id}">Same colours for all ${P[s.sku].name} ${P[s.sku].variant}</button>`:""}
     </div>
     ${dupWarn(s.wires.map(w=>w.color))}
@@ -957,105 +959,254 @@ const halo=(x,y,t,o="")=>`<text x="${x}" y="${y}" text-anchor="middle" font-size
 const scr=(cx,cy,r=8)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#333" stroke-width="1.6"/><path d="M${cx-r*.55},${cy}h${r*1.1}M${cx},${cy-r*.55}v${r*1.1}" stroke="#333" stroke-width="1.6"/>`;
 const fsvg=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial">${b}</svg>`;
 
-function figPSDC(T){
-  const x=125,y=56,w=110,h=210,H=y+h+50, P_={mV:[x+60,y+20],pV:[x+88,y+20],N:[x+60,y+h-22],L:[x+88,y+h-22]};
-  let g=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#eef0f2" stroke="#14202e" stroke-width="2"/>
+/* ---------- Device drawings (one set, used on the bench step, the system view, the walkthrough and the report) ----------
+   Each dev*() returns {w,h,b,pos}: b = SVG markup in its own 0..w × 0..h space,
+   pos[key] = [x,y,dir]  where the wire meets the terminal; dir -1 = wire leaves upward, +1 = downward. */
+const nest=(svgStr,x,y,w,h)=>svgStr.replace(/<svg\b/,`<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
+function devPSDC(){
+  const x=10,y=5,w=110,h=210, Pp={mV:[x+60,y+20],pV:[x+88,y+20],N:[x+60,y+h-22],L:[x+88,y+h-22]};
+  const b=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#eef0f2" stroke="#14202e" stroke-width="2"/>
     <line x1="${x}" y1="${y+52}" x2="${x+w}" y2="${y+52}" stroke="#14202e"/><line x1="${x}" y1="${y+h-56}" x2="${x+w}" y2="${y+h-56}" stroke="#14202e"/>
-    ${scr(x+22,y+20,6)}${scr(...P_.mV)}${scr(...P_.pV)}
+    ${scr(x+22,y+20,6)}${scr(...Pp.mV)}${scr(...Pp.pV)}
     <text x="${x+22}" y="${y+42}" text-anchor="middle" font-size="8">Vo ADJ</text>
-    <text x="${P_.mV[0]}" y="${y+44}" text-anchor="middle" font-size="12" font-weight="800">−V</text>
-    <text x="${P_.pV[0]}" y="${y+44}" text-anchor="middle" font-size="12" font-weight="800">+V</text>
+    <text x="${Pp.mV[0]}" y="${y+44}" text-anchor="middle" font-size="12" font-weight="800">−V</text>
+    <text x="${Pp.pV[0]}" y="${y+44}" text-anchor="middle" font-size="12" font-weight="800">+V</text>
     <rect x="${x+12}" y="${y+62}" width="18" height="6" fill="#1e88f0"/>
     <text x="${x+w/2}" y="${y+100}" text-anchor="middle" font-size="16" font-weight="900">PSDC</text>
     <text x="${x+w/2}" y="${y+118}" text-anchor="middle" font-size="10">OUT 24 VDC 1.5 A</text>
     <text x="${x+w/2}" y="${y+133}" text-anchor="middle" font-size="9">IN 100–240 VAC</text>
-    <text x="${P_.N[0]}" y="${y+h-36}" text-anchor="middle" font-size="12" font-weight="800">N</text>
-    <text x="${P_.L[0]}" y="${y+h-36}" text-anchor="middle" font-size="12" font-weight="800">L</text>
-    ${scr(...P_.N)}${scr(...P_.L)}`;
-  let tg="";
-  ["mV","pV"].forEach((k,i)=>{ if(T[k]){ g+=lead(P_[k][0],P_[k][1],P_[k][0],6,T[k].color)+dot(...P_[k],T[k].color); tg+=tag(P_[k][0],22+i*20,T[k].id); } });
-  ["N","L"].forEach((k,i)=>{ if(T[k]){ g+=lead(P_[k][0],P_[k][1],P_[k][0],H-6,T[k].color)+dot(...P_[k],T[k].color); tg+=tag(P_[k][0],H-22-i*20,T[k].id); } });
-  return fsvg(360,H,g+tg);
+    <text x="${Pp.N[0]}" y="${y+h-36}" text-anchor="middle" font-size="12" font-weight="800">N</text>
+    <text x="${Pp.L[0]}" y="${y+h-36}" text-anchor="middle" font-size="12" font-weight="800">L</text>
+    ${scr(...Pp.N)}${scr(...Pp.L)}`;
+  return {w:130,h:220,b,pos:{mV:[...Pp.mV,-1],pV:[...Pp.pV,-1],N:[...Pp.N,1],L:[...Pp.L,1]}};
 }
-function figTC(T){
-  const x=28,y=72,w=320,h=124,bw=80,H=y+h+72;
+function devTC(){
+  const x=40,y=14,w=320,h=124,bw=80, pos={};
   const banks=[["g","#2f3133","#fff","Ground"],["o","#c62828","#fff","Power"],["b","#1f5fd6","#fff","485+"],["w","#c9cdd1","#14202e","485−"]];
-  const pos=(b,row,i)=>[x+b*bw+bw*(0.2+0.3*i), row==="T"?y+16:y+h-16];
-  let g=`<text x="${x-6}" y="${y+20}" text-anchor="end" font-size="9" font-weight="700" fill="#6b7a8c">top</text><text x="${x-6}" y="${y+h-12}" text-anchor="end" font-size="9" font-weight="700" fill="#6b7a8c">bot</text>`;
-  banks.forEach(([id,fill,txt,name],b)=>{
-    const bx=x+b*bw;
-    g+=`<rect x="${bx}" y="${y}" width="${bw}" height="${h}" fill="${fill}" stroke="#111" stroke-width="2"/>`;
+  let b=`<rect x="${x-9}" y="${y-9}" width="${w+18}" height="${h+18}" rx="10" fill="#bfc4c9" stroke="#6b7277" stroke-width="1.5"/>
+    <text transform="translate(${x-20},${y+h/2}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="900">TC-100</text>`;
+  banks.forEach(([id,fill,txt,name],bi)=>{ const bx=x+bi*bw;
+    b+=`<rect x="${bx}" y="${y}" width="${bw}" height="${h}" fill="${fill}" stroke="#111" stroke-width="2"/>`;
     for(let i=0;i<3;i++){ const cx=bx+bw*(0.2+0.3*i);
-      g+=`<circle cx="${cx}" cy="${y+16}" r="7" fill="#0d0d0d" stroke="#555"/><rect x="${cx-6}" y="${y+30}" width="12" height="11" rx="2" fill="#f07c22" stroke="#9c4a0e"/>
-          <rect x="${cx-6}" y="${y+h-41}" width="12" height="11" rx="2" fill="#f07c22" stroke="#9c4a0e"/><circle cx="${cx}" cy="${y+h-16}" r="7" fill="#0d0d0d" stroke="#555"/>`; }
-    g+=`<text x="${bx+bw/2}" y="${y+h/2+5}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${txt}">${name}</text>`;
-  });
-  g+=`<line x1="${x}" y1="${y+h/2-14}" x2="${x+w}" y2="${y+h/2-14}" stroke="#111" stroke-width="1.2" opacity=".6"/>`;
-  let tg="";
-  Object.entries(T).forEach(([k,t])=>{ const [b,slot]=k.split(":"); const bi="gobw".indexOf(b); if(bi<0||!slot) return;
-    const si=+slot[1]-1, [px,py]=pos(bi,slot[0],si);
-    g+= slot[0]==="T" ? lead(px,py,px,6,t.color) : lead(px,py,px,H-6,t.color);
-    g+=dot(px,py,t.color);
-    tg+= slot[0]==="T" ? tag(px, 14+si*19, t.id) : tag(px, H-14-(2-si)*19, t.id); });
-  return fsvg(356,H,g+tg);
+      b+=`<circle cx="${cx}" cy="${y+16}" r="7" fill="#0d0d0d" stroke="#555"/><rect x="${cx-6}" y="${y+30}" width="12" height="11" rx="2" fill="#f07c22" stroke="#9c4a0e"/>
+          <rect x="${cx-6}" y="${y+h-41}" width="12" height="11" rx="2" fill="#f07c22" stroke="#9c4a0e"/><circle cx="${cx}" cy="${y+h-16}" r="7" fill="#0d0d0d" stroke="#555"/>`;
+      pos[`${id}:T${i+1}`]=[cx,y+16,-1]; pos[`${id}:B${i+1}`]=[cx,y+h-16,1]; }
+    b+=`<text x="${bx+bw/2}" y="${y+h/2+5}" text-anchor="middle" font-size="12.5" font-weight="800" fill="${txt}">${name}</text>`; });
+  b+=`<line x1="${x}" y1="${y+h/2-14}" x2="${x+w}" y2="${y+h/2-14}" stroke="#111" stroke-width="1.2" opacity=".6"/>`;
+  return {w:374,h:152,b,pos};
 }
-function figLTX(T, model){
-  const H = model==="modbus" ? 214 : 430, pw=21;
-  const blocks=[["pwr",["DC In","GND","SHLD"],"Power"],["r1",["DC Out","B−","A+","GND","SHLD"],"RS-485 1"],["r2",["DC Out","B−","A+","GND","SHLD"],"RS-485 2"]];
-  let g=`<rect x="8" y="58" width="344" height="${H-66}" rx="10" fill="#c62828" stroke="#7f1212" stroke-width="2"/>
-    <text x="344" y="80" text-anchor="end" font-size="15" font-weight="800" fill="#fff">LTX-100</text>`;
-  const pos={}; let x=27; const y1=98;
-  blocks.forEach(([id,labels,cap])=>{
-    labels.forEach((l,i)=>{ const tx=x+i*pw, key=id==="pwr"?`pwr${i}`:`${id}_${i}`; pos[key]=[tx+pw/2,y1];
-      g+=`<rect x="${tx}" y="${y1}" width="${pw}" height="34" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${y1+3}" width="${pw-6}" height="10" rx="1.5" fill="#ef7d32"/>
-          <rect x="${tx+4}" y="${y1+19}" width="${pw-8}" height="11" rx="1" fill="#2a2a2a"/>
-          <text transform="translate(${tx+pw/2+3.5},${y1+40}) rotate(-90)" text-anchor="end" font-size="9.5" font-weight="700" fill="#fff">${l}</text>`; });
-    g+=`<text x="${x+labels.length*pw/2}" y="${y1+96}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${cap}</text>`;
-    x+=labels.length*pw+10;
-  });
-  if(model!=="modbus"){
-    const cards = model==="hart" ? [[40,"HART"],[200,"HART"]] : [[14,"4-20 mA"],[186,"4-20 mA"]];
-    cards.forEach(([cx,kind],ci)=>{ const n=ci+1, cw=kind==="HART"?120:160, cy=206;
-      g+=`<rect x="${cx}" y="${cy}" width="${cw}" height="122" rx="4" fill="#9e1414" stroke="#3a0707" stroke-width="1.5"/>
-          <text x="${cx+cw/2}" y="${cy+16}" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">Expansion card ${n} · ${kind}</text>`;
-      const labels = kind==="HART" ? [["dc","DC OUT (+)"],["sig","SIGNAL (−)"]] : [1,2,3,4].flatMap(k=>[[`out${k}`,`OUT ${k}`],[`in${k}`,`IN ${k}`]]);
-      const tw = kind==="HART"?30:18, x0=cx+(cw-labels.length*tw)/2, ty=cy+80;
-      labels.forEach(([k,l],i)=>{ const tx=x0+i*tw, key=`c${n}_${k}`; pos[key]=[tx+tw/2,ty+34];
-        g+=`<text transform="translate(${tx+tw/2+3.5},${ty-4}) rotate(-90)" font-size="${kind==="HART"?9:8}" font-weight="700" fill="#fff">${l}</text>
-            <rect x="${tx}" y="${ty}" width="${tw}" height="34" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${ty+3}" width="${tw-6}" height="10" rx="1.5" fill="#ef7d32"/>
-            <rect x="${tx+4}" y="${ty+19}" width="${tw-8}" height="11" rx="1" fill="#2a2a2a"/>`; });
-    });
-  }
-  let tg="", n=0;
-  Object.entries(T).forEach(([k,t])=>{ const p=pos[k]; if(!p) return; const st=(n++)%2;
-    if(k.startsWith("c")){ g+=lead(p[0],p[1],p[0],H-6,t.color)+dot(p[0],p[1]-4,t.color); tg+=tag(p[0],H-16-st*20,t.id); }
-    else { g+=lead(p[0],p[1],p[0],8,t.color)+dot(p[0],p[1]+4,t.color); tg+=tag(p[0],20+st*20,t.id); } });
-  return fsvg(360,H,g+tg);
+/* LTX-100 laid out like the real board: Power · RS-485 1 · RS-485 2 · Boot/Reset · Expansion 1 · Expansion 2 · Shield */
+function devLTX(model){
+  const pw=16, y1=40, pos={}; let b="", x=24;
+  const tblock=(x0,keys,cap,lblColor="#fff")=>{ let s_="";
+    keys.forEach(([k,l],i)=>{ const tx=x0+i*pw; pos[k]=[tx+pw/2,y1,-1];
+      s_+=`<rect x="${tx}" y="${y1}" width="${pw}" height="34" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${y1+3}" width="${pw-6}" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="${tx+4}" y="${y1+19}" width="${pw-8}" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(${tx+pw/2+3.2},${y1+40}) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="${lblColor}">${l}</text>`; });
+    if(cap) s_+=`<rect x="${x0-3}" y="${y1+37}" width="${keys.length*pw+6}" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="${x0+keys.length*pw/2}" y="${y1+93}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${cap}</text>`;
+    return s_; };
+  let body="";
+  body+=tblock(x,[["pwr0","DC In"],["pwr1","GND"],["pwr2","SHLD"]],"Power"); x+=3*pw+12;
+  [1,2].forEach(n=>{ body+=tblock(x,[["0","DC Out"],["1","B−"],["2","A+"],["3","GND"],["4","SHLD"]].map(([i,l])=>[`r${n}_${i}`,l]),`RS-485 ${n}`); x+=5*pw+12; });
+  body+=`<circle cx="${x+4}" cy="${y1+6}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/><circle cx="${x+4}" cy="${y1+26}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/>
+    <text x="${x+4}" y="${y1-4}" text-anchor="middle" font-size="5.5" fill="#fff">BOOT</text><text x="${x+4}" y="${y1+40}" text-anchor="middle" font-size="5.5" fill="#fff">RESET</text>`;
+  x+=20;
+  const portW = model==="analog"?150:100;
+  [1,2].forEach(n=>{ const px=x, py=18, ph=214;
+    if(model==="modbus"){
+      body+=`<rect x="${px}" y="${py}" width="${portW}" height="${ph}" fill="none" stroke="#fff" stroke-width="1.2"/>
+        <rect x="${px+portW/2-20}" y="${py+ph-34}" width="40" height="12" fill="#141414"/>
+        ${[[px+12,py+12],[px+portW-12,py+12],[px+12,py+ph-12],[px+portW-12,py+ph-12]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="7" fill="#e9c46a" stroke="#7a5a10"/><circle cx="${cx}" cy="${cy}" r="3" fill="#3b2a05"/>`).join("")}
+        <text x="${px+portW/2}" y="${py+52}" text-anchor="middle" font-size="10" fill="#fff">EXPANSION</text>
+        <text x="${px+portW/2}" y="${py+65}" text-anchor="middle" font-size="10" fill="#fff">PORT ${n}</text>
+        <text x="${px+portW/2}" y="${py+86}" text-anchor="middle" font-size="9" fill="#fff" opacity=".85">(empty)</text>
+        ${n===1?`<rect x="${px+portW/2-18}" y="${py+130}" width="36" height="42" rx="2" fill="#cfd3d6" stroke="#666"/><rect x="${px+portW/2-14}" y="${py+134}" width="28" height="32" fill="#9aa0a6"/>`:""}`;
+    } else {
+      body+=`<rect x="${px-2}" y="${py-2}" width="${portW+4}" height="${ph+4}" rx="3" fill="#a3151a" stroke="#3a0707" stroke-width="1.5"/>
+        <rect x="${px+portW/2-20}" y="${py+ph-50}" width="40" height="12" fill="#141414"/>
+        ${[[px+12,py+12],[px+portW-12,py+12],[px+12,py+ph-12],[px+portW-12,py+ph-12]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="6" fill="#1a1a1a"/><circle cx="${cx}" cy="${cy}" r="2.4" fill="#555"/>`).join("")}
+        <text x="${px+portW/2}" y="${py+ph-22}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${model==="hart"?"HART":"4 - 20 mA"}</text>
+        <text x="${px+portW/2}" y="${py+ph-60}" text-anchor="middle" font-size="8" fill="#fff" opacity=".8">Expansion card ${n}</text>`;
+      if(model==="hart"){ const x0=px+portW/2-pw; /* (+)/(−) sit just above the terminals */
+        body+=`<text x="${x0+pw/2}" y="${y1-6}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(+)</text><text x="${x0+pw*1.5}" y="${y1-6}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(−)</text>`;
+        body+=tblock(x0,[[`c${n}_dc`,"DC OUT"],[`c${n}_sig`,"SIGNAL"]],"");
+      } else { const x0=px+(portW-8*pw)/2;
+        body+=tblock(x0,[1,2,3,4].flatMap(k=>[[`c${n}_out${k}`,`OUT ${k}`],[`c${n}_in${k}`,`IN ${k}`]]),""); }
+    }
+    x+=portW+10; });
+  x+=4;
+  body+=tblock(x,[["sh_0","SHLD"],["sh_1","SHLD"]],"Shield"); x+=2*pw+20;
+  const W=x;
+  b=`<rect x="4" y="4" width="${W-8}" height="268" rx="12" fill="#c62828" stroke="#7f1212" stroke-width="2"/>
+    ${["Pwr","Com","Cell","LoRa"].map((t,i)=>`<text x="${130+i*22}" y="152" text-anchor="middle" font-size="6.5" fill="#fff">${t}</text><rect x="${127+i*22}" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/>`).join("")}
+    <rect x="24" y="150" width="84" height="34" rx="3" fill="#2a0707"/>
+    ${[0,1,2].map(i=>`<text x="${39+i*27}" y="177" text-anchor="middle" font-size="27" font-family="ui-monospace,Menlo,monospace" fill="#ff5a5a" opacity=".45">8</text>`).join("")}
+    <text x="140" y="178" text-anchor="middle" font-size="8" fill="#fff">Menu</text><text x="178" y="178" text-anchor="middle" font-size="8" fill="#fff">Select</text>
+    <circle cx="140" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="140" cy="192" r="4.5" fill="#333"/>
+    <circle cx="178" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="178" cy="192" r="4.5" fill="#333"/>
+    <rect x="210" y="186" width="26" height="9" rx="4.5" fill="#cfd3d6" stroke="#555"/><text x="223" y="205" text-anchor="middle" font-size="6.5" fill="#fff">USB C</text>
+    ${body}
+    <rect x="26" y="226" width="26" height="24" rx="2" fill="#1d1d1d" stroke="#888"/><circle cx="39" cy="238" r="5" fill="#444"/>
+    <text x="58" y="236" font-size="6.5" fill="#fff">Power</text><text x="58" y="245" font-size="6.5" fill="#fff">(9V–30V)</text>
+    <rect x="120" y="226" width="40" height="34" rx="2" fill="#d9dcdf" stroke="#555"/><rect x="128" y="234" width="24" height="18" fill="#222"/>
+    <text x="${W-18}" y="258" text-anchor="end" font-size="22" fill="#fff">LTX-100</text>`;
+  return {w:W,h:276,b,pos};
 }
-function figNCR(T, model){
-  const x=20,y=16,w=320,h=190,top=y+h*0.48,H=300, tb=y+148;
+function devNCR(model){
+  const x=20,y=6,w=320,h=190,top=y+h*0.48, tb=y+148, pos={};
   const tx={1:x+75,2:x+107,3:x+203,4:x+235,5:x+267}, nums=model==="modbus"?[1,2,3,4,5]:[1,2];
-  let g=`<path d="M${x},${y+h} L${x},${top} A${w/2},${top-y} 0 0 1 ${x+w},${top} L${x+w},${y+h} Z" fill="#f2f3f5" stroke="#14202e" stroke-width="2.5"/>
+  let b=`<path d="M${x},${y+h} L${x},${top} A${w/2},${top-y} 0 0 1 ${x+w},${top} L${x+w},${y+h} Z" fill="#f2f3f5" stroke="#14202e" stroke-width="2.5"/>
     <text x="${x+91}" y="${y+92}" text-anchor="middle" font-size="9.5">${model==="modbus"?"power supply":"4…20 mA / HART"}</text>`;
-  if(model==="modbus") g+=`<text x="${x+235}" y="${y+74}" text-anchor="middle" font-size="9.5" font-weight="800">MODBUS</text>
+  if(model==="modbus") b+=`<text x="${x+235}" y="${y+74}" text-anchor="middle" font-size="9.5" font-weight="800">MODBUS</text>
     ${[["D0(+)",3],["D1(−)",4],["IS GND",5]].map(([l,n])=>`<text x="${tx[n]}" y="${y+94}" text-anchor="middle" font-size="8.5" font-weight="700">${l}</text>`).join("")}
     <rect x="${x+140}" y="${y+119}" width="30" height="14" rx="2" fill="#fff" stroke="#14202e"/><rect x="${x+144}" y="${y+122}" width="10" height="8" fill="#14202e"/>
     <text x="${x+155}" y="${y+146}" text-anchor="middle" font-size="9">off on</text>`;
-  nums.forEach(n=>{ const cx=tx[n]; g+=`<rect x="${cx-15}" y="${y+100}" width="30" height="48" fill="#fff" stroke="#14202e" stroke-width="1.8"/>
-      <rect x="${cx-8}" y="${y+106}" width="16" height="16" fill="#fff" stroke="#14202e"/><rect x="${cx-9}" y="${y+134}" width="18" height="9" rx="3" fill="#fff" stroke="#14202e"/>`; });
-  let tg=""; nums.forEach((n,i)=>{ const t=T[String(n)]; if(t){ g+=lead(tx[n],tb,tx[n],H-6,t.color)+dot(tx[n],tb,t.color); tg+=tag(tx[n],H-22-(i%2)*20,t.id); } });
-  [[1,"(+)1"],[2,"2(−)"],[3,"3"],[4,"4"],[5,"5"]].filter(([n])=>nums.includes(n)).forEach(([n,l])=>g+=halo(tx[n],y+170,l));
-  return fsvg(360,H,g+tg);
+  nums.forEach(n=>{ const cx=tx[n]; b+=`<rect x="${cx-15}" y="${y+100}" width="30" height="48" fill="#fff" stroke="#14202e" stroke-width="1.8"/>
+      <rect x="${cx-8}" y="${y+106}" width="16" height="16" fill="#fff" stroke="#14202e"/><rect x="${cx-9}" y="${y+134}" width="18" height="9" rx="3" fill="#fff" stroke="#14202e"/>`;
+    pos[String(n)]=[cx,tb,1]; });
+  const over=[[1,"(+)1"],[2,"2(−)"],[3,"3"],[4,"4"],[5,"5"]].filter(([n])=>nums.includes(n)).map(([n,l])=>halo(tx[n],y+170,l)).join("");
+  return {w:360,h:200,b,pos,over,nameAt:[180,52,"middle"]};
 }
-function figPigtail(T, roles, name){
-  const n=roles.length, H=250; let g=`<rect x="150" y="6" width="60" height="78" rx="10" fill="#6b7277" stroke="#3b4146"/>
-    <text x="180" y="50" text-anchor="middle" font-size="10" font-weight="800" fill="#fff">${esc(name)}</text>
-    <text x="180" y="64" text-anchor="middle" font-size="9" fill="#fff">cable</text>`;
-  roles.forEach((r,i)=>{ const ex=n===1?180:60+i*(240/(n-1)), t=T[r]||{color:""};
-    g+=`<path d="M${170+i*(20/Math.max(1,n-1))},84 C${170+i*(20/Math.max(1,n-1))},140 ${ex},130 ${ex},176" fill="none" stroke="#0008" stroke-width="7.4" stroke-linecap="round"/>
-        <path d="M${170+i*(20/Math.max(1,n-1))},84 C${170+i*(20/Math.max(1,n-1))},140 ${ex},130 ${ex},176" fill="none" stroke="${wireStroke(t.color)||"#cfd6de"}" stroke-width="5" stroke-linecap="round"/>`;
-    g+=dot(ex,180,t.color)+tag(ex,204,wireIdOf(r))+`<text x="${ex}" y="226" text-anchor="middle" font-size="10" fill="#3a4a5c">${t.color||"not set"}</text>`; });
-  return fsvg(360,H,g);
+/* Sensors with a factory cable (CNCR, SmartBob, BinTrac): the product picture with its cable fanning out to labelled wire ends */
+function devPigtail(pic, roles, keys){
+  const n=roles.length, pos={}; let b=pic?nest(pic,130,4,100,96):"";
+  b+=`<rect x="172" y="100" width="16" height="22" rx="4" fill="#3b4146"/>`;
+  roles.forEach((r,i)=>{ const ex=n===1?180:70+i*(220/(n-1)), sx=176+i*(8/Math.max(1,n-1));
+    b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="#3b4146" stroke-width="3"/>
+        <text x="${ex}" y="${n>2?178:176}" text-anchor="${ex<180?"end":"start"}" dx="${ex<180?-8:8}" font-size="9.5" font-weight="700" fill="#3a4a5c">${roleLabel(r)}</text>`;
+    pos[keys[i]]=[ex,184,1]; });
+  return {w:360,h:190,b,pos,nameAt:[236,48,"start"]};
+}
+function sensorDev(s){
+  const p=P[s.sku], roles=sensorRoles(s.sku), keys=roles.map(r=>sKey(s,r));
+  if(p.family==="ncr") return devNCR(p.proto==="modbus"?"modbus":"loop");
+  const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
+  return devPigtail(pic, roles, keys);
+}
+function ltxModel(){ const m=ltxPartId(); return m==="ltx-hart"?"hart":m==="ltx-4-20"?"analog":"modbus"; }
+
+/* one device on its own: leads run to the edge of the picture, each tagged with its wire ID */
+function standalone(dev, T){
+  const ks=Object.keys(T).filter(k=>dev.pos[k]);
+  const up=ks.some(k=>dev.pos[k][2]<0), dn=ks.some(k=>dev.pos[k][2]>0);
+  const mt=up?74:8, mb=dn?74:8, W=Math.max(360,dev.w+20), ox=(W-dev.w)/2, H=mt+dev.h+mb;
+  let g=`<g transform="translate(${ox},${mt})">${dev.b}</g>`, tg="", placed=[];
+  ks.forEach(k=>{ const [px,py,d]=dev.pos[k], x=ox+px, y=mt+py, t=T[k], ye=d<0?4:H-4;
+    g+=lead(x,y,x,ye,t.color)+dot(x,y,t.color);
+    const id=t.id||"", tw=id.length*6.6+10; let ty=d<0?16:H-16;
+    while(placed.some(p=>Math.abs(p[0]-x)<(p[2]+tw)/2+2 && Math.abs(p[1]-ty)<18)) ty+= d<0?19:-19;
+    placed.push([x,ty,tw]); tg+=tag(x,ty,id); });
+  if(dev.over) g+=`<g transform="translate(${ox},${mt})">${dev.over}</g>`;
+  return fsvg(W,H,g+tg);
+}
+
+/* the whole system, built from the same device drawings: sensors on top, TC-100, PSDC, LTX at the bottom */
+function systemDevSVG(forReport=false){
+  const C=connections(), tc=has("tc100"), ltx=has("ltx"), psdc=has("psdc"), LANE=30, gap=14;
+  const sens=S.sensors.filter(s=>C.find(c=>c.id===s.id));
+  const devs={}, place={}; let y=10;
+  sens.forEach(s=>devs[s.id]=sensorDev(s));
+  if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=devLTX(ltxModel());
+  const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
+  const Wd=Math.max(rowW, ltx?devs.ltx.w:0, tc?devs.tc.w+(psdc?160:0):0, 400)+20;
+  // row 1: sensors
+  let x=(Wd-rowW)/2; sens.forEach(s=>{ place[s.id]=[x,y]; x+=devs[s.id].w+gap; });
+  if(sens.length) y+=Math.max(...sens.map(s=>devs[s.id].h));
+  // one sleeve per cable; band 1 = sensor cables, band 2 = TC-100 ↔ LTX / PSDC cables
+  const W1=[], W2=[];
+  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((tc && !c.sensor) ? W2 : W1).push({c,ws}); });
+  const band1=y+86; y=band1+W1.length*LANE+70;
+  if(tc){ place.tc=[(Wd-devs.tc.w)/2-(psdc?70:0),y]; y+=devs.tc.h; }
+  const band2=y+86; if(tc){ y=band2+W2.length*LANE+70; }
+  // PSDC sits in its own row, over a stretch of the LTX that no wire drops into
+  const P2={};
+  if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
+  if(psdc){ const used=[];
+    if(ltx) C.forEach(c=>c.wires.forEach(w=>{ if(c.toDev==="ltx"&&devs.ltx.pos[w.tk]) used.push(place.ltx[0]+devs.ltx.pos[w.tk][0]); }));
+    let px=Wd-devs.psdc.w-10;
+    while(px>10 && used.some(u=>u>px-12 && u<px+devs.psdc.w+12)) px-=10;
+    place.psdc=[px,y]; y+=devs.psdc.h+44; }
+  if(ltx){ place.ltx[1]=y; y+=devs.ltx.h; }
+  y+=10;
+  // terminal positions in system space
+  const Pt=(dev,k)=>{ const d=devs[dev], p=d&&d.pos[k], o=place[dev]; return p&&o?[o[0]+p[0],o[1]+p[1],p[2]]:null; };
+  let g="", wg="", tg="", sg="", placed=[];
+  Object.keys(devs).forEach(id=>{ const [ox,oy]=place[id], d=devs[id]; g+=`<g transform="translate(${ox},${oy})">${d.b}</g>`;
+    const sn=S.sensors.find(z=>z.id===id);
+    if(sn && d.nameAt){ const i=S.sensors.indexOf(sn); g+=`<text x="${ox+d.nameAt[0]}" y="${oy+d.nameAt[1]}" text-anchor="${d.nameAt[2]}" font-size="15" font-weight="900">${esc(sn.vessel||sensorLabel(sn,i))}</text>`; } });
+  const orth=(a,ly,b,r=6)=>{
+    if(Math.abs(a[0]-b[0])<1) return `M${a[0]},${a[1]} V${b[1]}`;
+    const sx=Math.sign(b[0]-a[0]), sa=Math.sign(ly-a[1])||1, sb=Math.sign(b[1]-ly)||1;
+    return `M${a[0]},${a[1]} V${ly-sa*r} Q${a[0]},${ly} ${a[0]+sx*r},${ly} H${b[0]-sx*r} Q${b[0]},${ly} ${b[0]},${ly+sb*r} V${b[1]}`; };
+  // ---- sleeves: each cable's wires travel together in one jacket and fan out only at the devices ----
+  const FAN=64;
+  const sleeveCol="#3b4147";
+  const route=(list,top)=>{
+    const cabs=list.map(e=>{
+      const ends=e.ws.map(w=>({w,a:Pt(e.c.fromDev,w.fk),b:Pt(e.c.toDev,w.tk)})).filter(x=>x.a&&x.b);
+      if(!ends.length) return null;
+      const A=ends.map(x=>x.a), B=ends.map(x=>x.b), avg=a=>a.reduce((s_,p)=>s_+p[0],0)/a.length;
+      const pa=[avg(A), A[0][1]+A[0][2]*FAN, A[0][2]], pb=[avg(B), B[0][1]+B[0][2]*FAN, B[0][2]];
+      return {...e,ends,pa,pb,A,B};
+    }).filter(Boolean);
+    // several sleeves meeting the same side of one device: spread their ends across that device so they don't pile up
+    const sides={};
+    cabs.forEach(e=>{ [["a",e.c.fromDev,e.A],["b",e.c.toDev,e.B]].forEach(([w_,dev,T])=>{ const key=dev+"|"+T[0][2]; (sides[key]=sides[key]||[]).push({e,w_,T}); }); });
+    Object.values(sides).forEach(arr=>{ if(arr.length<2) return;
+      const pt=o=>o.w_==="a"?o.e.pa:o.e.pb, other=o=>o.w_==="a"?o.e.pb:o.e.pa, MIN=44;
+      // start each sleeve end over its own terminals; order by where the cable comes from, then push apart
+      // order by each cable's own terminals; cables landing in the same place keep the order they arrive from
+      arr.sort((p,q)=>Math.abs(pt(p)[0]-pt(q)[0])>30 ? pt(p)[0]-pt(q)[0] : other(p)[0]-other(q)[0]);
+      const xs=arr.map(pt).map(p=>p[0]);
+      for(let r=1;r<xs.length;r++) if(xs[r]<xs[r-1]+MIN) xs[r]=xs[r-1]+MIN;
+      for(let r=xs.length-2;r>=0;r--) if(xs[r]>xs[r+1]-MIN) xs[r]=xs[r+1]-MIN;
+      arr.forEach((o,r)=>pt(o)[0]=xs[r]); });
+    cabs.forEach(e=>{ const [up,dn]=e.pa[1]<e.pb[1]?[e.pa,e.pb]:[e.pb,e.pa]; e.up=up; e.dn=dn; });
+    // lane order with the fewest sleeve crossings
+    const inSpan=(x,e)=>x>Math.min(e.up[0],e.dn[0])+.5 && x<Math.max(e.up[0],e.dn[0])-.5;
+    const cost=o=>{ let c=0; for(let i=0;i<o.length;i++) for(let k=0;k<o.length;k++){ if(i===k) continue;
+      if(k<i && inSpan(o[i].up[0],o[k])) c++; if(k>i && inSpan(o[i].dn[0],o[k])) c++; } return c; };
+    let best=cabs.slice().sort((p,q)=>(q.dn[0]-q.up[0])-(p.dn[0]-p.up[0])), bc=cost(best);
+    for(let pass=0;pass<6;pass++){ let imp=false;
+      for(let i=0;i<best.length;i++) for(let k=0;k<best.length;k++){ if(i===k) continue;
+        const t=best.slice(); const [e]=t.splice(i,1); t.splice(k,0,e); const c=cost(t); if(c<bc){ best=t; bc=c; imp=true; } }
+      if(!imp) break; }
+    best.forEach((e,i)=>{
+      const ly=top+i*LANE, n=e.ends.length, sw_=8+n*4;
+      // the sleeve
+      const d=`M${e.up[0]},${e.up[1]} `+orth(e.up,ly,e.dn,12).replace(/^M[^ ]+ /,"");
+      wg+=`<path d="${d}" fill="none" stroke="#1f2327" stroke-width="${sw_+3}" stroke-linecap="round" stroke-linejoin="round"/>
+           <path d="${d}" fill="none" stroke="${sleeveCol}" stroke-width="${sw_}" stroke-linecap="round" stroke-linejoin="round"/>
+           <path d="${d}" fill="none" stroke="#ffffff22" stroke-width="${Math.max(2,sw_/3)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      // cable name on the long run
+      const name=e.c.sensor?(e.c.from.split(" · ")[1]||e.c.from):e.c.title;
+      const hx=(e.up[0]+e.dn[0])/2, hl=Math.abs(e.dn[0]-e.up[0]);
+      const tw_=name.length*6.2+14;
+      if(hl>tw_+30) sg+=`<text x="${hx}" y="${ly+4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${esc(name)}</text>`;
+      else { const vx=e.dn[0], vy=(ly+e.dn[1])/2; sg+=`<rect x="${vx+sw_/2+4}" y="${vy-9}" width="${tw_}" height="18" rx="9" fill="#fff" stroke="${sleeveCol}"/><text x="${vx+sw_/2+4+tw_/2}" y="${vy+4}" text-anchor="middle" font-size="10" font-weight="800" fill="${sleeveCol}">${esc(name)}</text>`; }
+      // each wire fans out of the sleeve to its terminal, at both ends
+      e.ends.forEach(({w,a,b},k)=>{
+        const st=wireStroke(w.color)||"#cfd6de", off=(k-(n-1)/2)*4;
+        [[a,e.pa],[b,e.pb]].forEach(([t,p])=>{
+          const fd=`M${t[0]},${t[1]} C${t[0]},${t[1]+t[2]*FAN*.6} ${p[0]+off},${p[1]-t[2]*FAN*.45} ${p[0]+off},${p[1]}`;
+          wg+=`<path d="${fd}" fill="none" stroke="#0007" stroke-width="6" stroke-linecap="round"/><path d="${fd}" fill="none" stroke="${st}" stroke-width="3.8" stroke-linecap="round" ${w.color?"":'stroke-dasharray="5 4"'}/>`;
+          wg+=dot(t[0],t[1],w.color);
+          const id=wireId(w), tw=id.length*6.6+10; let ty=t[1]+t[2]*(e.c.sensor&&t===a?38:16);
+          while(placed.some(q=>Math.abs(q[0]-t[0])<(q[2]+tw)/2+2 && Math.abs(q[1]-ty)<18)) ty+=t[2]*14;
+          placed.push([t[0],ty,tw]); tg+=tag(t[0],ty,id);
+        });
+        // sleeve caps
+      });
+      [e.pa,e.pb].forEach(p=>wg+=`<rect x="${p[0]-sw_/2-2}" y="${p[1]-4}" width="${sw_+4}" height="8" rx="3" fill="#1f2327"/>`);
+    });
+  };
+  route(W1,band1); if(tc) route(W2,band2);
+  if(psdc){ ["N","L"].forEach((k,i)=>{ const p=Pt("psdc",k); if(!p) return; const c=i?"black":"white";
+    wg+=lead(p[0],p[1],p[0],p[1]+40,c)+dot(p[0],p[1],c); tg+=tag(p[0],p[1]+30,k); }); }
+  Object.keys(devs).forEach(id=>{ if(devs[id].over){ const [ox,oy]=place[id]; tg+=`<g transform="translate(${ox},${oy})">${devs[id].over}</g>`; } });
+  const style = forReport ? 'style="width:100%;height:auto"' : `style="width:${Math.round(Wd*0.62)}px;min-width:0;max-width:none;height:auto"`;
+  return `<svg viewBox="0 0 ${Wd} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" ${style}>${g}${wg}${sg}${tg}</svg>`;
 }
 function devTerms(){
   const D={}; const add=(dev,key,info)=>{ if(!dev||!key) return; (D[dev]=D[dev]||{})[key]=info; };
@@ -1066,19 +1217,14 @@ function devTerms(){
 }
 function deviceCards(){
   const D=devTerms(), ids=[];
-  if(has("psdc")) ids.push("psdc"); if(has("tc100")) ids.push("tc"); if(has("ltx")) ids.push("ltx");
-  S.sensors.forEach(s=>ids.push(s.id));
+  S.sensors.forEach(s=>ids.push(s.id)); if(has("tc100")) ids.push("tc"); if(has("psdc")) ids.push("psdc"); if(has("ltx")) ids.push("ltx");
   return ids.map(id=>{
-    const T=D[id]||{}; let title, fig, sub="";
-    if(id==="psdc"){ title="PSDC"; fig=figPSDC(T); }
-    else if(id==="tc"){ title="TC-100"; fig=figTC(T); }
-    else if(id==="ltx"){ const m=ltxPartId().replace("ltx-",""); title=`LTX-100 (${m==="4-20"?"4-20 mA":m==="hart"?"HART":"Modbus"})`; fig=figLTX(T, m==="4-20"?"analog":m); }
-    else { const s=S.sensors.find(x=>x.id===id), p=P[s.sku], i=S.sensors.indexOf(s);
-      title=sensorLabel(s,i); sub=esc(s.vessel)||"";
-      if(p.family==="ncr") fig=figNCR(T, p.proto==="modbus"?"modbus":"loop");
-      else if(p.family==="cncr") fig=figPigtail(T, sensorRoles(s.sku), "CNCR");
-      else fig=`<div style="text-align:center">${prodPic(p,"thumbpic")}<p class="muted">Terminal drawing coming soon.</p></div>`; }
-    return `<div class="card devfig"><h3>${title}${sub?` <span class="muted" style="font-weight:400">· ${sub}</span>`:""}</h3>${fig}
+    const T=D[id]||{}; let title, dev, sub="";
+    if(id==="psdc"){ title="PSDC"; dev=devPSDC(); }
+    else if(id==="tc"){ title="TC-100"; dev=devTC(); }
+    else if(id==="ltx"){ const m=ltxModel(); title=`LTX-100 (${m==="analog"?"4-20 mA":m==="hart"?"HART":"Modbus"})`; dev=devLTX(m); }
+    else { const s=S.sensors.find(x=>x.id===id), i=S.sensors.indexOf(s); title=sensorLabel(s,i); sub=esc(s.vessel)||""; dev=sensorDev(s); }
+    return `<div class="card devfig"><h3>${title}${sub?` <span class="muted" style="font-weight:400">· ${sub}</span>`:""}</h3>${standalone(dev,T)}
       ${Object.keys(T).length?"":`<p class="muted">No wires land here yet.</p>`}</div>`;
   }).join("");
 }
@@ -1106,7 +1252,7 @@ function rBench(){
   <h3 style="margin:18px 2px 8px">Terminals on each device</h3>
   ${deviceCards() || `<div class="callout warn">Add items on the order step to see the terminals.</div>`}
   <details class="card" style="margin-top:16px"><summary><b>System overview &amp; where wires land</b><span class="muted">tap to open</span></summary>
-    <div class="diagram" style="margin-top:10px">${wireDiagramSVG()}</div>${LEGEND}
+    <div class="diagram sysd" style="margin-top:10px">${systemDevSVG()}</div>
     ${dev.map(([name,rows])=>`<h4 style="margin:14px 0 4px">${esc(name)}</h4><table class="t"><thead><tr><th>Terminal</th><th>Wire</th><th>Goes to</th></tr></thead><tbody>
       ${rows.map(r=>`<tr><td>${esc(r.t)}</td><td style="white-space:nowrap">${r.color?sw(r.color)+" "+esc(r.color):'<span class="muted">not set</span>'}</td><td>${esc(r.to)}</td></tr>`).join("")}</tbody></table>`).join("")
       || `<p class="muted">Add items on the order step to see landings.</p>`}
@@ -1344,8 +1490,8 @@ function openWalk(){
   document.getElementById("walkTitle").textContent="Whole install"; document.getElementById("walkCount").textContent="";
   const ids=[...new Set(C.flatMap(c=>c.wires.map(wireId)))];
   box.innerHTML=`<div style="max-width:560px;margin:0 auto;padding:14px">
-    <p class="muted" style="margin:0 0 8px">Every product and wire for this install. Pinch to zoom.</p>
-    <div class="card" style="padding:6px">${systemSVG()}</div>
+    <p class="muted" style="margin:0 0 8px">Every product and wire for this install. Swipe sideways to see it all, pinch to zoom.</p>
+    <div class="card diagram sysd" style="padding:6px">${systemDevSVG()}</div>
     <div class="card"><b>Wire IDs</b><div style="margin-top:6px">${ids.map(id=>`<div style="padding:3px 0"><span class="wid">${id}</span>${WIRE_ID_MEANING[id]||""}</div>`).join("")}</div></div>
     <div class="card"><b>Mounting</b><ul style="margin:6px 0 0;padding-left:20px"><li>1/3 to 1/2 of the way from the sidewall to the center</li><li>Away from fill streams</li><li>Clear of ladders, braces and other structures</li></ul></div>
     <button class="btn primary" style="width:100%;margin:6px 0 24px" id="walkDone">Done — everything is installed</button></div>`;
@@ -1533,7 +1679,7 @@ ${S.sensors.map((s,i)=>`<tr><td>${i+1}</td><td>${P[s.sku].name} ${P[s.sku].varia
 <h2>Equipment</h2><div class="parts">${items.map(p=>`<div class="part">${prodPic(p)}<div><b>${q(p.sku)}×</b> ${p.name} ${p.variant}</div></div>`).join("")}</div>
 <h2>Wiring</h2>
 ${C.filter(c=>c.wires.length).map(c=>`<p style="margin:10px 0 4px"><b>${esc(c.title)}</b></p><table>${c.wires.map(w=>`<tr><td>${esc(w.a)}</td><td style="white-space:nowrap">${w.color?`<span class="sw" style="background:${COLORS[w.color]}"></span>${esc(w.color)}`:"not set"}</td><td>${esc(w.b)}</td></tr>`).join("")}</table>`).join("")}
-<div class="diagram" style="margin-top:12px">${wireDiagramSVG(true)}</div>
+<div class="diagram" style="margin-top:12px">${systemDevSVG(true)}</div>
 <h2>Steps taken</h2><table>${steps.map(l=>`<tr><td>✓ ${esc(l.title)}</td><td style="text-align:right;color:#6b7a8c">${when(l.at)}</td></tr>`).join("")||"<tr><td>—</td></tr>"}</table>
 <div class="foot">Generated by the BST Installer app · Version ${CONFIG.APP_VERSION}</div>
 </div></body></html>`;
@@ -1592,7 +1738,7 @@ function renderGuide(){
   ${sec(4,"Bench setup",`${S.bench.seconds?`<p><b>Install time with this app: ${fmtTime(S.bench.seconds)}</b></p>`:""}<p>Wire everything on a bench with short leads and get every sensor reading before installing on the bin. AC power off while wiring.</p>
      ${SENSOR_FAMILIES.filter(has).map(f=>CONFIG.SETUP_LINKS[f]?`<p><b>${NAMES[f]} setup:</b> <a href="${CONFIG.SETUP_LINKS[f]}">${CONFIG.SETUP_LINKS[f]}</a></p>`:`<p><b>${NAMES[f]}:</b> setup guide coming soon</p>`).join("")}`)}
   ${sec(5,"Sensor placement",`<div class="diagram">${placementSVG()}</div><p>Mount <b>1/3 to 1/2</b> of the way from the sidewall to the center, away from fill streams, inside ladders and structures.</p>`)}
-  ${sec(6,"System overview",`<div class="diagram">${wireDiagramSVG()}</div>${LEGEND}`)}
+  ${sec(6,"System overview",`<div class="diagram">${systemDevSVG(true)}</div>`)}
   <h3 style="margin:16px 2px 8px">Wire runs</h3>
   ${C.map((c,i)=>connCard(c,"6."+(i+1))).join("")}
   <p class="muted" style="text-align:center">Generated by BST Installer · Version ${CONFIG.APP_VERSION}</p>`;
@@ -1720,7 +1866,7 @@ function svgToPng(svg, asBlob=false){
 let prepared=null;
 async function prepareFiles(){
   const files=[];
-  try{ const png=await svgToPng(wireDiagramSVG(),true); if(png) files.push(new File([png],"system-wiring.png",{type:"image/png"})); }catch(e){}
+  try{ const png=await svgToPng(systemDevSVG(true),true); if(png) files.push(new File([png],"system-wiring.png",{type:"image/png"})); }catch(e){}
   for(const [i,s] of S.sensors.entries()){ if(!s.photo) continue;
     try{ const b=await stampedPhoto(s); if(b) files.push(new File([b],photoName(s,i),{type:"image/jpeg"})); }catch(e){} }
   return files;
