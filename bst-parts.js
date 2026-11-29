@@ -1,4 +1,4 @@
-/* Version 6 — BST default parts library
+/* Version 7 — BST default parts library
    Drawings of every BST part, used by the installer app, the wiring guide and the Quick Start Guide.
    Each function returns SVG markup. Wrap it in an <svg> with the viewBox from BST_PARTS below,
    and include DEFS once per <svg> (it holds the shading).
@@ -349,14 +349,74 @@ function cloud(x,y,w=120){ const s=w/120;
   return `<path transform="translate(${x},${y}) scale(${s})" d="M30 70 Q8 70 8 52 Q8 34 28 33 Q32 12 56 12 Q78 12 84 30 Q112 28 112 52 Q112 70 92 70 Z" fill="#e8f1ff" stroke="#1565d8" stroke-width="2.5"/>
           <text x="${x+60*s}" y="${y+52*s}" text-anchor="middle" font-size="${14*s}" font-weight="800" fill="#1565d8">BinCloud</text>`; }
 
+/* ---- LTX-100 board (locked-in drawing): Power · RS-485 1 · RS-485 2 · Boot/Reset · Expansion 1 · Expansion 2 · Shield ----
+   model: "modbus" (empty expansion ports) · "hart" · "analog" (4-20 mA cards). Returns {w,h,b,pos}. */
+function ltxBoard(model){
+  const pw=16, y1=40, pos={}; let b="", x=24;
+  const tblock=(x0,keys,cap,lblColor="#fff")=>{ let s_="";
+    keys.forEach(([k,l],i)=>{ const tx=x0+i*pw; pos[k]=[tx+pw/2,y1,-1];
+      s_+=`<rect x="${tx}" y="${y1}" width="${pw}" height="34" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${y1+3}" width="${pw-6}" height="10" rx="1.5" fill="#ef7d32"/>
+           <rect x="${tx+4}" y="${y1+19}" width="${pw-8}" height="11" rx="1" fill="#2a2a2a"/>
+           <text transform="translate(${tx+pw/2+3.2},${y1+40}) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="${lblColor}">${l}</text>`; });
+    if(cap) s_+=`<rect x="${x0-3}" y="${y1+37}" width="${keys.length*pw+6}" height="44" rx="2" fill="none" stroke="#fff" stroke-width=".8"/>
+      <text x="${x0+keys.length*pw/2}" y="${y1+93}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${cap}</text>`;
+    return s_; };
+  let body="";
+  body+=tblock(x,[["pwr0","DC In"],["pwr1","GND"],["pwr2","SHLD"]],"Power"); x+=3*pw+12;
+  [1,2].forEach(n=>{ body+=tblock(x,[["0","DC Out"],["1","B−"],["2","A+"],["3","GND"],["4","SHLD"]].map(([i,l])=>[`r${n}_${i}`,l]),`RS-485 ${n}`); x+=5*pw+12; });
+  body+=`<circle cx="${x+4}" cy="${y1+6}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/><circle cx="${x+4}" cy="${y1+26}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/>
+    <text x="${x+4}" y="${y1-4}" text-anchor="middle" font-size="5.5" fill="#fff">BOOT</text><text x="${x+4}" y="${y1+40}" text-anchor="middle" font-size="5.5" fill="#fff">RESET</text>`;
+  x+=20;
+  const portW = model==="analog"?150:100;
+  [1,2].forEach(n=>{ const px=x, py=18, ph=214;
+    if(model==="modbus"){
+      body+=`<rect x="${px}" y="${py}" width="${portW}" height="${ph}" fill="none" stroke="#fff" stroke-width="1.2"/>
+        <rect x="${px+portW/2-20}" y="${py+ph-34}" width="40" height="12" fill="#141414"/>
+        ${[[px+12,py+12],[px+portW-12,py+12],[px+12,py+ph-12],[px+portW-12,py+ph-12]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="7" fill="#e9c46a" stroke="#7a5a10"/><circle cx="${cx}" cy="${cy}" r="3" fill="#3b2a05"/>`).join("")}
+        <text x="${px+portW/2}" y="${py+52}" text-anchor="middle" font-size="10" fill="#fff">EXPANSION</text>
+        <text x="${px+portW/2}" y="${py+65}" text-anchor="middle" font-size="10" fill="#fff">PORT ${n}</text>
+        <text x="${px+portW/2}" y="${py+86}" text-anchor="middle" font-size="9" fill="#fff" opacity=".85">(empty)</text>
+        ${n===1?`<rect x="${px+portW/2-18}" y="${py+130}" width="36" height="42" rx="2" fill="#cfd3d6" stroke="#666"/><rect x="${px+portW/2-14}" y="${py+134}" width="28" height="32" fill="#9aa0a6"/>`:""}`;
+    } else {
+      body+=`<rect x="${px-2}" y="${py-2}" width="${portW+4}" height="${ph+4}" rx="3" fill="#a3151a" stroke="#3a0707" stroke-width="1.5"/>
+        <rect x="${px+portW/2-20}" y="${py+ph-50}" width="40" height="12" fill="#141414"/>
+        ${[[px+12,py+12],[px+portW-12,py+12],[px+12,py+ph-12],[px+portW-12,py+ph-12]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="6" fill="#1a1a1a"/><circle cx="${cx}" cy="${cy}" r="2.4" fill="#555"/>`).join("")}
+        <text x="${px+portW/2}" y="${py+ph-22}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${model==="hart"?"HART":"4 - 20 mA"}</text>
+        <text x="${px+portW/2}" y="${py+ph-60}" text-anchor="middle" font-size="8" fill="#fff" opacity=".8">Expansion card ${n}</text>`;
+      if(model==="hart"){ const x0=px+portW/2-pw; /* (+)/(−) sit just above the terminals */
+        body+=`<text x="${x0+pw/2}" y="${y1-6}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(+)</text><text x="${x0+pw*1.5}" y="${y1-6}" text-anchor="middle" font-size="7" font-weight="700" fill="#fff">(−)</text>`;
+        body+=tblock(x0,[[`c${n}_dc`,"DC OUT"],[`c${n}_sig`,"SIGNAL"]],"");
+      } else { const x0=px+(portW-8*pw)/2;
+        body+=tblock(x0,[1,2,3,4].flatMap(k=>[[`c${n}_out${k}`,`OUT ${k}`],[`c${n}_in${k}`,`IN ${k}`]]),""); }
+    }
+    x+=portW+10; });
+  x+=4;
+  body+=tblock(x,[["sh_0","SHLD"],["sh_1","SHLD"]],"Shield"); x+=2*pw+20;
+  const W=x;
+  b=`<rect x="4" y="4" width="${W-8}" height="268" rx="12" fill="#c62828" stroke="#7f1212" stroke-width="2"/>
+    ${["Pwr","Com","Cell","LoRa"].map((t,i)=>`<text x="${130+i*22}" y="152" text-anchor="middle" font-size="6.5" fill="#fff">${t}</text><rect x="${127+i*22}" y="155" width="6" height="8" rx="1" fill="#f2f2f2" stroke="#7f1212" stroke-width=".6"/>`).join("")}
+    <rect x="24" y="150" width="84" height="34" rx="3" fill="#2a0707"/>
+    ${[0,1,2].map(i=>`<text x="${39+i*27}" y="177" text-anchor="middle" font-size="27" font-family="ui-monospace,Menlo,monospace" fill="#ff5a5a" opacity=".45">8</text>`).join("")}
+    <text x="140" y="178" text-anchor="middle" font-size="8" fill="#fff">Menu</text><text x="178" y="178" text-anchor="middle" font-size="8" fill="#fff">Select</text>
+    <circle cx="140" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="140" cy="192" r="4.5" fill="#333"/>
+    <circle cx="178" cy="192" r="9" fill="#e9e9e9" stroke="#555"/><circle cx="178" cy="192" r="4.5" fill="#333"/>
+    <rect x="210" y="186" width="26" height="9" rx="4.5" fill="#cfd3d6" stroke="#555"/><text x="223" y="205" text-anchor="middle" font-size="6.5" fill="#fff">USB C</text>
+    ${body}
+    <rect x="26" y="226" width="26" height="24" rx="2" fill="#1d1d1d" stroke="#888"/><circle cx="39" cy="238" r="5" fill="#444"/>
+    <text x="58" y="236" font-size="6.5" fill="#fff">Power</text><text x="58" y="245" font-size="6.5" fill="#fff">(9V–30V)</text>
+    <rect x="120" y="226" width="40" height="34" rx="2" fill="#d9dcdf" stroke="#555"/><rect x="128" y="234" width="24" height="18" fill="#222"/>
+    <text x="${W-18}" y="258" text-anchor="end" font-size="22" fill="#fff">LTX-100</text>`;
+  return {w:W,h:276,b,pos};
+}
+
 /* Registry: name, how to draw it, and the viewBox that frames it */
 const BST_PARTS = {
   "ncr-modbus":        {name:"NCR Modbus",               viewBox:"-70 -8 172 168",  draw:()=>ncrBody(0,0,1,null,"modbus")},
   "ncr-hart-420":      {name:"NCR HART / 4-20",          viewBox:"-70 -8 140 168",  draw:()=>ncrBody(0,0,1,null,"hart")},
   "tc-100":            {name:"TC-100 junction",          viewBox:"-40 -8 380 290",  draw:()=>tc100Box(0,0,1)},
-  "ltx-modbus":        {name:"LTX-100 Modbus",           viewBox:"-20 -75 640 440", draw:()=>ltxBox(0,0,1,"modbus")},
-  "ltx-hart":          {name:"LTX-100 HART",             viewBox:"-20 -75 640 440", draw:()=>ltxBox(0,0,1,"hart")},
-  "ltx-4-20":          {name:"LTX-100 4-20 mA",          viewBox:"-20 -75 640 440", draw:()=>ltxBox(0,0,1,"analog")},
+  "ltx-modbus":        {name:"LTX-100 Modbus", get viewBox(){ return "0 0 "+ltxBoard("modbus").w+" 276"; }, draw:()=>ltxBoard("modbus").b},
+  "ltx-hart":          {name:"LTX-100 HART", get viewBox(){ return "0 0 "+ltxBoard("hart").w+" 276"; }, draw:()=>ltxBoard("hart").b},
+  "ltx-4-20":          {name:"LTX-100 4-20 mA", get viewBox(){ return "0 0 "+ltxBoard("analog").w+" 276"; }, draw:()=>ltxBoard("analog").b},
   "psdc":              {name:"PSDC power supply",        viewBox:"-40 -8 290 290",  draw:()=>psdcBox(0,0,1)},
   "bintrac-mount":     {name:"BinTrac load cell mount",  viewBox:"-20 -60 270 330", draw:()=>bintracMount(0,0,1)},
   "bintrac-indicator": {name:"BinTrac weight indicator", viewBox:"-50 -10 400 360", draw:()=>bintracIndicator(0,0,1)},
