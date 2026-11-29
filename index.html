@@ -1,4 +1,4 @@
-<!-- Version 22 — BST Installer App -->
+<!-- Version 23 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -403,7 +403,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "22"
+  APP_VERSION: "23"
 };
 
 /* =========================================================
@@ -713,6 +713,8 @@ function rStart(){
     <input id="f_customer" type="text" name="organization" autocomplete="organization" list="dl_customer" data-job="customer" value="${esc(S.job.customer)}" placeholder="e.g. Smith Grain Co.">${dl("customer")}
     <label class="f" for="f_site">Site (street address)</label>
     <input id="f_site" type="text" name="street-address" autocomplete="street-address" list="dl_site" data-job="site" value="${esc(S.job.site)}" placeholder="Street, city, state">${dl("site")}
+    <div class="row" style="margin-top:8px;flex-wrap:wrap"><button type="button" class="btn ghost sm" id="geoBtn">📍 Use this location</button>
+      <span class="muted" id="geoStatus" style="font-size:13px">${S.job.lat?`GPS saved: ${(+S.job.lat).toFixed(5)}, ${(+S.job.lon).toFixed(5)}`:""}</span></div>
   </form>
   <div class="card"><h3>Define your wire</h3>
     <p class="muted" style="margin:0 0 6px">Power and Ground start as red and black. Change them if your wire is different. Set 485+ and 485− for 4-wire (Modbus) cable; leave them at None for 2-wire.</p>
@@ -720,6 +722,25 @@ function rStart(){
     ${dupWarn(["pwr","gnd","rs_a","rs_b","shld"].map(r=>S.mywire[r]))}
   </div>
   ${S.sensors.length||Object.keys(S.qty).length?`<button class="btn ghost sm noprint" id="resetBtn">Start a new install (clears this one)</button>`:""}`;
+}
+
+/* Fill the site with the nearest street address. The phone asks for location permission on the first tap only. */
+function useLocation(){
+  const st=document.getElementById("geoStatus");
+  if(!navigator.geolocation){ st.textContent="Location isn't available on this device."; return; }
+  st.textContent="Finding the nearest address…";
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const lat=p.coords.latitude, lon=p.coords.longitude; S.job.lat=lat; S.job.lon=lon; save();
+    let line="";
+    try{
+      const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lon}`,{headers:{"Accept-Language":"en"}});
+      const a=(await r.json()).address||{};
+      line=[[a.house_number,a.road].filter(Boolean).join(" "), a.city||a.town||a.village||a.hamlet||a.county, a.state, a.postcode].filter(Boolean).join(", ");
+    }catch(e){}
+    S.job.site = line || `${lat.toFixed(5)}, ${lon.toFixed(5)}`;   // rural sites with no street address keep the GPS point
+    save(); track("geo",{ok:true,address:!!line}); render();
+  }, e=>{ st.textContent = e.code===1 ? "Location permission was denied. Type the address instead." : "Couldn't get your location. Type the address instead."; track("geo",{ok:false,code:e.code}); },
+  {enableHighAccuracy:true, timeout:15000, maximumAge:60000});
 }
 
 /* ---------- Step: order (swipe 1) ---------- */
@@ -2127,6 +2148,7 @@ function bind(){
   W.querySelectorAll("[data-openpage]").forEach(b=>b.onclick=()=>openSetupPage(b.dataset.openpage,b.dataset.name));
   const wb=W.querySelector("#walkBtn"); if(wb) wb.onclick=openWalk;
   const ob=W.querySelector("#ovOpen"); if(ob) ob.onclick=openOverview;
+  const gb=W.querySelector("#geoBtn"); if(gb) gb.onclick=useLocation;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
   const pr=W.querySelector("#previewReport"); if(pr) pr.onclick=openReport;
