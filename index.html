@@ -1,4 +1,4 @@
-<!-- Version 14 — BST Installer App -->
+<!-- Version 15 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -387,7 +387,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "14"
+  APP_VERSION: "15"
 };
 
 /* =========================================================
@@ -517,6 +517,9 @@ function syncSensors(){
       const std=STD_COLORS[SKU_ROLES[p.sku]]||{};
       sn.wires = sensorRoles(p.sku).map(r=>({purpose:r, color:(old.find(w=>w.purpose===r)||{}).color||std[r]||""}));
       sn.splice=false;
+      // CNCR sensors come with a built-in cable; every other sensor and device has none
+      if(p.family==="cncr"){ const of=sn.factory||[]; sn.factory=sensorRoles(p.sku).map(r=>({purpose:r,color:(of.find(w=>w.purpose===r)||{}).color||std[r]||""})); }
+      else delete sn.factory;
       out.push(sn);
     }
   });
@@ -549,7 +552,8 @@ function snapshotData(){
     comm: commsUsed().join(","), net: netUsed().join(","), tc100: has("tc100"),
     sensors: S.sensors.map((s,i)=>({product:P[s.sku].name+" "+P[s.sku].variant, vessel:s.vessel, photo:!!s.photo, photo_path:s.photoPath||"",
       splice:!!s.splice, my_wire:s.cable||"", configured:!!s.configured,
-      wires:s.wires.map(w=>({sensor_color:w.color, my_color:s.splice?(w.field||""):"", job:PUR[w.purpose]?.label||w.purpose}))})),
+      builtin_wire:s.factory?s.factory.map(w=>({color:w.color, job:PUR[w.purpose]?.label||w.purpose})):null,
+      wires:s.wires.map(w=>({color:w.color, job:PUR[w.purpose]?.label||w.purpose}))})),
     added_wires: S.added.map(a=>({color:a.color, job:PUR[a.purpose]?.label||a.purpose})),
     cables: S.cables, finished: S.finished, steps_done: S.log.map(l=>l.id),
     bench_seconds: S.bench.seconds, checks: S.checks, email: S.email||S.job.installerEmail||""
@@ -784,25 +788,31 @@ function cableCard(k,title,sub,roles,pic){
 function cableCards(){
   const ms=S.sensors.some(s=>SKU_ROLES[s.sku]==="modbus4"), tc=has("tc100"), ltx=has("ltx"), psdc=has("psdc");
   let h="";
-  if(tc && psdc) h+=cableCard("psdc","TC-100 power cable","PSDC to TC-100",["pwr","gnd"],partPic("tc-100"));
-  if(tc && ltx)  h+=cableCard("ltx","LTX cable","TC-100 to LTX",ms?["pwr","gnd","rs_a","rs_b"]:["pwr","gnd"],partPic(ltxPartId()));
-  if(!tc && psdc) h+=cableCard("psdc","PSDC power cable",ltx?"PSDC to LTX":"PSDC output",["pwr","gnd"],partPic("psdc"));
+  if(tc && psdc) h+=cableCard("psdc","Your wire · PSDC to TC-100","2-wire power",["pwr","gnd"],partPic("psdc"));
+  if(tc && ltx)  h+=cableCard("ltx","Your wire · TC-100 to LTX",ms?"4-wire (Modbus)":"2-wire power",ms?["pwr","gnd","rs_a","rs_b"]:["pwr","gnd"],partPic(ltxPartId()));
+  if(!tc && psdc) h+=cableCard("psdc",ltx?"Your wire · PSDC to LTX":"Your wire · PSDC output","2-wire power",["pwr","gnd"],partPic("psdc"));
   return h;
 }
+const WIRE_KIND = {modbus4:"4-wire (Modbus)", loop2:"2-wire", loadcell:"4-wire (load cell)"};
+function wireKindLabel(s){ const set=SKU_ROLES[s.sku], p=P[s.sku]; return set==="loop2" ? `2-wire (${p.proto==="hart"?"HART":"4-20 mA"})` : WIRE_KIND[set]||""; }
 function rWires(){
   if(!S.sensors.length && !has("psdc")) return noSensors();
   return `
   <h2>Identify the wires</h2>
-  <p class="sub">BinMaster standard colours are filled in. Change any wire that's a different colour on your install.</p>
+  <p class="sub">Standard colours are filled in. Typically, you will add wire to connect devices. Identify your wire.</p>
   ${S.sensors.map((s,i)=>{
-    const roles=sensorRoles(s.sku), set=SKU_ROLES[s.sku], twins=S.sensors.filter(x=>x.sku===s.sku).length>1;
+    const twins=S.sensors.filter(x=>x.sku===s.sku).length>1;
     return `<div class="card">
     <div class="sensorhead">${prodPic(P[s.sku])}<div class="grow"><b>${sensorLabel(s,i)}</b><div class="muted">${esc(s.vessel)||"Vessel not named"}</div></div></div>
+    ${s.factory?`<h4 style="margin:12px 0 2px">CNCR built-in wire</h4>
+      <p class="muted" style="margin:0 0 4px;font-size:13px">The cable that comes out of the CNCR.</p>
+      ${s.factory.map((w,wi)=>roleRow(`<span class="wid">${wireIdOf(w.purpose)}</span>${roleLabel(w.purpose)}`, w.color, `data-fwire="${s.id}" data-wi="${wi}"`)).join("")}
+      ${dupWarn(s.factory.map(w=>w.color))}`:""}
+    <h4 style="margin:14px 0 2px">Your wire · ${wireKindLabel(s)}</h4>
+    <p class="muted" style="margin:0 0 4px;font-size:13px">${s.factory?"The wire you add from the CNCR cable to the next device. What does each colour do?":"The wire you add from the sensor to the next device. What does each colour do?"}</p>
     ${s.wires.map((w,wi)=>roleRow(`<span class="wid">${wireIdOf(w.purpose)}</span>${roleLabel(w.purpose)}`, w.color, `data-wire="${s.id}" data-wi="${wi}" data-k="color"`)).join("")}
-    <div class="row" style="flex-wrap:wrap;margin-top:8px">
-      ${twins?`<button class="btn ghost sm" data-copyall="${s.id}">Same colours for all ${P[s.sku].name} ${P[s.sku].variant}</button>`:""}
-    </div>
     ${dupWarn(s.wires.map(w=>w.color))}
+    ${twins?`<div class="row" style="margin-top:8px"><button class="btn ghost sm" data-copyall="${s.id}">Same colours for all ${P[s.sku].name} ${P[s.sku].variant}</button></div>`:""}
   </div>`}).join("")}
   ${cableCards()}`;
 }
@@ -1069,11 +1079,13 @@ function devNCR(model){
   return {w:360,h:200,b,pos,over,nameAt:[180,52,"middle"]};
 }
 /* Sensors with a factory cable (CNCR, SmartBob, BinTrac): the product picture with its cable fanning out to labelled wire ends */
-function devPigtail(pic, roles, keys){
+function devPigtail(pic, roles, keys, factory){
   const n=roles.length, pos={}; let b=pic?nest(pic,130,4,100,96):"";
   b+=`<rect x="172" y="100" width="16" height="22" rx="4" fill="#3b4146"/>`;
-  roles.forEach((r,i)=>{ const ex=n===1?180:70+i*(220/(n-1)), sx=176+i*(8/Math.max(1,n-1));
-    b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="#3b4146" stroke-width="3"/>
+  roles.forEach((r,i)=>{ const ex=n===1?180:70+i*(220/(n-1)), sx=176+i*(8/Math.max(1,n-1)), fc=factory&&factory[i]?wireStroke(factory[i]):null;
+    b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc?"#0007":"#3b4146"}" stroke-width="${fc?5.4:3}"/>`;
+    if(fc) b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc}" stroke-width="3.4"/><rect x="${ex-5}" y="178" width="10" height="8" rx="2" fill="#f5d327" stroke="#7a6400"/>`;
+    b+=`
         <text x="${ex}" y="${n>2?178:176}" text-anchor="${ex<180?"end":"start"}" dx="${ex<180?-8:8}" font-size="9.5" font-weight="700" fill="#3a4a5c">${roleLabel(r)}</text>`;
     pos[keys[i]]=[ex,184,1]; });
   return {w:360,h:190,b,pos,nameAt:[236,48,"start"]};
@@ -1082,7 +1094,7 @@ function sensorDev(s){
   const p=P[s.sku], roles=sensorRoles(s.sku), keys=roles.map(r=>sKey(s,r));
   if(p.family==="ncr") return devNCR(p.proto==="modbus"?"modbus":"loop");
   const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
-  return devPigtail(pic, roles, keys);
+  return devPigtail(pic, roles, keys, s.factory?s.factory.map(w=>w.color):null);
 }
 function ltxModel(){ const m=ltxPartId(); return m==="ltx-hart"?"hart":m==="ltx-4-20"?"analog":"modbus"; }
 
@@ -1257,7 +1269,7 @@ function rBench(){
       ${rows.map(r=>`<tr><td>${esc(r.t)}</td><td style="white-space:nowrap">${r.color?sw(r.color)+" "+esc(r.color):'<span class="muted">not set</span>'}</td><td>${esc(r.to)}</td></tr>`).join("")}</tbody></table>`).join("")
       || `<p class="muted">Add items on the order step to see landings.</p>`}
   </details>
-  ${wireKey()}`;
+`;
 }
 
 /* ---------- Step: configure sensors ---------- */
@@ -1340,7 +1352,7 @@ function rPlace(){
 
 /* ---------- Step: install on the bins ---------- */
 function rInstall(){
-  const base=rPlace().replace("<h2>Where to mount the sensor</h2>","<h2>Install on the bins</h2>").replace('<p class="sub">On the bin roof, in the green ring.</p>','<p class="sub">Mount each sensor on its bin roof, in the green ring.</p>');
+  const base=rPlace().replace("<h2>Where to mount the sensor</h2>","<h2>Install on the bins</h2>").replace('<p class="sub">On the bin roof, in the green ring.</p>','<p class="sub">Mount each sensor on its bin roof, in the green ring.</p><div class="callout warn"><b>Did you know 95 percent of water infiltration happens through conduits?</b> Water ruins sensors. Plan to prevent water infiltration now.</div>');
   return base+`
   <div class="card"><h3>Want a step-by-step illustration?</h3>
     <p class="muted" style="margin:0 0 10px">Every product on one drawing, with each wire connected and labelled.</p>
@@ -1928,6 +1940,7 @@ function bind(){
       if(el.type!=="text") render(); });
   });
   W.querySelectorAll("[data-wire]").forEach(el=>el.onchange=()=>{const s=findS(el.dataset.wire); s.wires[+el.dataset.wi][el.dataset.k]=el.value; save(); render();});
+  W.querySelectorAll("[data-fwire]").forEach(el=>el.onchange=()=>{ const s=findS(el.dataset.fwire); s.factory[+el.dataset.wi].color=el.value; save(); render(); });
   W.querySelectorAll("[data-cable]").forEach(el=>el.onchange=()=>{ S.cables[el.dataset.cable][el.dataset.role]=el.value; save(); render(); });
   W.querySelectorAll("[data-std]").forEach(b=>b.onclick=()=>{ const s=findS(b.dataset.std), std=STD_COLORS[SKU_ROLES[s.sku]]; s.wires.forEach(w=>{ if(std[w.purpose]) w.color=std[w.purpose]; }); save(); render(); });
   W.querySelectorAll("[data-stdcable]").forEach(b=>b.onclick=()=>{ Object.assign(S.cables[b.dataset.stdcable], STD_COLORS.modbus4); save(); render(); });
@@ -1942,7 +1955,7 @@ function bind(){
     if(s.splice) suggestSplice(s);
     save(); track("splice_set",{sku:s.sku,splice:s.splice}); render(); }));
   W.querySelectorAll("[data-copyall]").forEach(b=>b.onclick=()=>{const src=findS(b.dataset.copyall);
-    S.sensors.filter(x=>x.sku===src.sku&&x!==src).forEach(x=>{x.wires=JSON.parse(JSON.stringify(src.wires));});
+    S.sensors.filter(x=>x.sku===src.sku&&x!==src).forEach(x=>{x.wires=JSON.parse(JSON.stringify(src.wires)); if(src.factory) x.factory=JSON.parse(JSON.stringify(src.factory));});
     save(); render(); });
   W.querySelectorAll("[data-add]").forEach(el=>el.onchange=()=>{ S.added[+el.dataset.add][el.dataset.k]=el.value; applyAddedToSplices(); save(); render(); });
   W.querySelectorAll("[data-deladd]").forEach(b=>b.onclick=()=>{ S.added.splice(+b.dataset.deladd,1); save(); render(); });
