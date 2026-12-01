@@ -1,4 +1,4 @@
-<!-- Version 30 — BST Installer App -->
+<!-- Version 32 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -410,7 +410,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "30"
+  APP_VERSION: "32"
 };
 
 /* =========================================================
@@ -930,7 +930,7 @@ const NCR_TERM = {pwr:"1", gnd:"2", rs_a:"3", rs_b:"4"};
 const NCR_TERM_LBL = {1:"1 (+)", 2:"2 (−)", 3:"3 D0(+)", 4:"4 D1(−)"};
 const isModbusish = p => ["cncr_modbus","ncr_modbus","smartbob"].includes(p.sku);
 const colorOf = (s,r) => (s.wires.find(w=>w.purpose===r)||{}).color||"";
-const cab = (k,r) => (S.cables[k]||{})[r]||"";
+const cab = (k,r) => (S.cables[k]||{})[r]||(S.mywire||{})[r]||"";
 function sKey(s,r){ return P[s.sku].family==="ncr" ? NCR_TERM[r] : r; }
 function sLbl(s,r){ return P[s.sku].family==="ncr" ? NCR_TERM_LBL[NCR_TERM[r]] : roleLabel(r)+" wire"; }
 function connections(){
@@ -960,13 +960,22 @@ function connections(){
     if(has("c50") && psdc) C.push({id:"ps_c50",title:"PSDC to C-50",from:"PSDC",fromDev:"psdc",to:"C-50",toDev:"c50",
       wires:[Wr("pV","+V","pp","24 VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","24 VDC –",cab("psdc","gnd"),"gnd")],
       note:"C-50 power: 24 VDC on + and –, earth ground on ⏚."});
-    if(has("c50")) C.push({id:"c50",title:"C-50 to C-100 (EX-485)",from:"C-50",fromDev:"c50",to:"C-100",toDev:"c100",
+    if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
+      wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
+      note:"C-50 EX485 + – SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX485 (+ – SH).`:"")});
+    else if(has("c50")) C.push({id:"c50",title:"C-50 to C-100 (EX-485)",from:"C-50",fromDev:"c50",to:"C-100",toDev:"c100",
       wires:[Wr("ex+","+","ex+","CN6 EX-485 +",S.mywire.rs_a||"","rs_a"),Wr("ex-","–","ex-","CN6 EX-485 –",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr("exsh","SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
       note:"C-50 EX485 + – SH to C-100 CN6 EX-485 + – SH."+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX485 (+ – SH).`:"")+" Up to five C-50s, 4,000 ft max. The C-100 must be at one end of the EX-485 network (its termination is always on)."});
-  } else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to a C-100 on EX-485."});
+  } else if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
+      wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
+      note:"C-50 EX485 + – SH to LTX RS-485 1 (A+, B−, SHLD)."});
+  else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to the LTX on RS-485 1 (or to a C-100 on EX-485)."});
   [["chiyu_bf430","Chiyu BF-430"],["bintrac_ind","BinTrac indicator"],["bintrac_sum","Summing box"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
+  const gwC100=ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob");
   let mi=0, hi=0, ai=0;
   S.sensors.forEach((s,i)=>{
     const p=P[s.sku], roles=sensorRoles(s.sku), notes=[];
@@ -992,10 +1001,10 @@ function connections(){
         if(slot){ c.to="TC-100"; c.toDev="tc";
           c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),BANK_OF[r]+":"+slot,`${BANK_NAME[BANK_OF[r]]} · ${slot[0]==="T"?"top":"bottom"} ${slot[1]}`,colorOf(s,r),r,BANK_SHORT[BANK_OF[r]])); }
         else notes.push("The TC-100 slots are full. Daisy-chain this sensor from sensor 4.");
-      } else if(ltx){ const port=k===1?"r2":"r1", idx={pwr:0,rs_b:1,rs_a:2,gnd:3}, nm={pwr:"DC Out",rs_b:"B−",rs_a:"A+",gnd:"GND"};
+      } else if(ltx){ const port=(k===1 && !gwC100)?"r2":"r1", idx={pwr:0,rs_b:1,rs_a:2,gnd:3}, nm={pwr:"DC Out",rs_b:"B−",rs_a:"A+",gnd:"GND"};
         c.to="LTX-100"; c.toDev="ltx";
         c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`${port}_${idx[r]}`,`RS-485 ${port[1]} ${nm[r]}`,colorOf(s,r),r));
-        if(k>=2) notes.push("Both RS-485 ports are in use. Daisy-chain this sensor onto RS-485 1.");
+        if(k>=2 || (k>=1 && gwC100)) notes.push(gwC100?"RS-485 2 is for the C-100. Daisy-chain this sensor onto RS-485 1.":"Both RS-485 ports are in use. Daisy-chain this sensor onto RS-485 1.");
       } else notes.push("Add an LTX or TC-100 to see where this sensor lands.");
       if(p.sku==="smartbob"){ c.tbd=true; notes.push("SmartBob wiring still to confirm."); }
     } else if(["hart","analog"].includes(p.proto)){
@@ -1018,9 +1027,8 @@ function connections(){
     c.note=notes.join(" "); C.push(c);
   });
   // gateway: the LTX's RS-485 port joins the SB-485 network at the C-100 (CN7), per the BinMaster drawing
-  if(ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob")){
-    const used=new Set(); C.forEach(c=>{ if(c.toDev==="ltx") c.wires.forEach(w=>{ const m=/^(r[12])_/.exec(w.tk); if(m) used.add(m[1]); }); });
-    const pt=!used.has("r1")?"r1":"r2", n=pt[1];
+  if(gwC100){
+    const pt="r2", n="2";   // a C-100 always lands on LTX RS-485 2
     C.push({id:"gw",title:"LTX to C-100 (SB-485)",from:"LTX-100",fromDev:"ltx",to:"C-100",toDev:"c100",
       wires:[Wr(pt+"_2",`RS-485 ${n} A+`,"sb+","CN7 SB-485 +",S.mywire.rs_a||"","rs_a"),Wr(pt+"_1",`RS-485 ${n} B−`,"sb-","CN7 SB-485 –",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr(pt+"_4",`RS-485 ${n} SHLD`,"sbsh","CN7 SB-485 SH",S.mywire.shld,"shld")]:[]),
@@ -1329,6 +1337,10 @@ function sensorDev(s){
   const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
   return devPigtail(pic, roles, keys, s.factory?s.factory.map(w=>w.color):null);
 }
+/* the same drawing, scaled (terminal positions scale with it) */
+function scaleDev(d,k){ const pos={}; Object.keys(d.pos).forEach(p=>{ const [x,y,dir]=d.pos[p]; pos[p]=[x*k,y*k,dir]; });
+  return Object.assign({},d,{w:d.w*k,h:d.h*k,pos,b:`<g transform="scale(${k})">${d.b}</g>`,over:d.over?`<g transform="scale(${k})">${d.over}</g>`:d.over,
+    nameAt:d.nameAt?[d.nameAt[0]*k,d.nameAt[1]*k,d.nameAt[2]]:d.nameAt}); }
 function ltxModel(){ const m=ltxPartId(); return m==="ltx-hart"?"hart":m==="ltx-4-20"?"analog":"modbus"; }
 
 /* one device on its own: leads run to the edge of the picture, each tagged with its wire ID */
@@ -1352,7 +1364,7 @@ function systemDevSVG(forReport=false){
   const sens=S.sensors.filter(s=>C.find(c=>c.id===s.id));
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
-  if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=devLTX(ltxModel());
+  if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
   const c100=has("c100"); if(c100) devs.c100=devC100(); if(c100&&has("c50")) devs.c50=devC50();
   const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[])], hubW=hubIds.reduce((a,k)=>a+devs[k].w,0)+40*Math.max(0,hubIds.length-1);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
@@ -1441,9 +1453,9 @@ function systemDevSVG(forReport=false){
       // cable name on the long run
       const name=e.c.sensor?(e.c.from.split(" · ")[1]||e.c.from):e.c.title;
       const hx=(e.up[0]+e.dn[0])/2, hl=Math.abs(e.dn[0]-e.up[0]);
-      const tw_=name.length*6.2+14;
-      if(hl>tw_+30) sg+=`<text x="${hx}" y="${ly+4}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff">${esc(name)}</text>`;
-      else { const vx=e.dn[0], vy=(ly+e.dn[1])/2; sg+=`<rect x="${vx+sw_/2+4}" y="${vy-9}" width="${tw_}" height="18" rx="9" fill="#fff" stroke="${sleeveCol}"/><text x="${vx+sw_/2+4+tw_/2}" y="${vy+4}" text-anchor="middle" font-size="10" font-weight="800" fill="${sleeveCol}">${esc(name)}</text>`; }
+      const tw_=name.length*8+18;
+      if(hl>tw_+30) sg+=`<text x="${hx}" y="${ly+5}" text-anchor="middle" font-size="14" font-weight="800" fill="#fff" stroke="#3b4147" stroke-width="3" paint-order="stroke">${esc(name)}</text>`;
+      else { const vx=e.dn[0], vy=(ly+e.dn[1])/2; sg+=`<rect x="${vx+sw_/2+4}" y="${vy-12}" width="${tw_}" height="24" rx="12" fill="#fff" stroke="${sleeveCol}" stroke-width="1.5"/><text x="${vx+sw_/2+4+tw_/2}" y="${vy+5}" text-anchor="middle" font-size="13.5" font-weight="800" fill="${sleeveCol}">${esc(name)}</text>`; }
       // each wire fans out of the sleeve to its terminal, at both ends
       e.ends.forEach(({w,a,b},k)=>{
         const st=wireStroke(w.color)||"#cfd6de", off=(k-(n-1)/2)*4;
@@ -1470,15 +1482,15 @@ function systemDevSVG(forReport=false){
     const order=["+P","−G","485+","485−","SH","⏚","E+","E−","S+","S−","L","N"], ids=Object.keys(keyMap).sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     if(ids.length){
       const KD={"⏚":"Earth ground","SH":"Shield","+P":"Power","−G":"Ground","485+":"RS-485 +","485−":"RS-485 −","E+":"Excitation +","E−":"Excitation −","S+":"Signal +","S−":"Signal −","L":"AC line","N":"AC neutral"};
-      const rows=ids.flatMap(id=>[...keyMap[id]].map((c,k)=>[k?"":id,c])), kw=250, rh=26, kh=50+rows.length*rh;
+      const rows=ids.flatMap(id=>[...keyMap[id]].map((c,k)=>[k?"":id,c])), kw=250, rh=26, kh=50+rows.length*rh, KS=1.3, KW=kw*KS, KH=kh*KS;
       Object.keys(devs).forEach(id=>{ const [ox,oy]=place[id], d=devs[id]; busy.push([ox-FAN,oy-FAN,d.w+2*FAN,d.h+2*FAN]); });
-      const free=(x0,y0)=>x0>=6 && x0+kw<=Wd-6 && y0>=6 && y0+kh<=y-6 && !busy.some(([bx,by,bw,bh])=>x0<bx+bw && x0+kw>bx && y0<by+bh && y0+kh>by);
+      const free=(x0,y0)=>x0>=6 && x0+KW<=Wd-6 && y0>=6 && y0+KH<=y-6 && !busy.some(([bx,by,bw,bh])=>x0<bx+bw && x0+KW>bx && y0<by+bh && y0+KH>by);
       let spot=null;
-      for(let yy=Math.round(y*0.3); yy+kh<y && !spot; yy+=10){ if(free(10,yy)) spot=[10,yy]; else if(free(Wd-kw-10,yy)) spot=[Wd-kw-10,yy]; }
-      for(let yy=10; yy+kh<y && !spot; yy+=10){ for(let xx=10; xx+kw<Wd && !spot; xx+=20) if(free(xx,yy)) spot=[xx,yy]; }
-      if(!spot){ spot=[Wd+10, Math.round(y*0.35)]; Wd+=kw+20; }
+      for(let yy=Math.round(y*0.3); yy+KH<y && !spot; yy+=10){ if(free(10,yy)) spot=[10,yy]; else if(free(Wd-KW-10,yy)) spot=[Wd-KW-10,yy]; }
+      for(let yy=10; yy+KH<y && !spot; yy+=10){ for(let xx=10; xx+KW<Wd && !spot; xx+=20) if(free(xx,yy)) spot=[xx,yy]; }
+      if(!spot){ spot=[Wd+10, Math.round(y*0.35)]; Wd+=KW+20; }
       const [kx,ky]=spot;
-      let k=`<g transform="translate(${kx},${ky})"><rect width="${kw}" height="${kh}" rx="10" fill="#fff" stroke="#9aa3ad" stroke-width="1.8"/>
+      let k=`<g transform="translate(${kx},${ky}) scale(${KS})"><rect width="${kw}" height="${kh}" rx="10" fill="#fff" stroke="#9aa3ad" stroke-width="1.8"/>
         <text x="14" y="29" font-size="16" font-weight="900" fill="#14202e">Wire colors</text>`;
       rows.forEach(([id,c],r)=>{ const yy=54+r*rh;
         k+=`${id?`<text x="14" y="${yy+5}" font-size="14" font-weight="800" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#14202e">${id}</text>
