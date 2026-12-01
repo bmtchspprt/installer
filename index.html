@@ -1,4 +1,4 @@
-<!-- Version 37 — BST Installer App -->
+<!-- Version 42 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -253,6 +253,17 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .tiles.t4 .tile{min-height:96px;padding:8px 4px}
 .tile.pick{box-shadow:0 0 0 3px var(--ink) inset;border-color:var(--ink)}
 .protos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btrow{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 7px;font-size:12.5px;white-space:nowrap}
+.btrow.on{border-color:var(--orange,#f28c1b);background:#fff8ef}
+.btg{display:flex;align-items:center;gap:4px}.btl{font-weight:700}
+.mini{display:inline-flex;align-items:center;gap:3px}
+.btin{width:46px;height:32px;border:2px solid var(--line);border-radius:8px;text-align:center;font:inherit;font-size:16px;font-weight:800;padding:0;background:#fff;-moz-appearance:textfield}
+.btin::-webkit-outer-spin-button,.btin::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.btin:focus{outline:none;border-color:var(--orange,#f28c1b)}
+.mini button{width:23px;height:23px;border-radius:7px;border:1.5px solid var(--line);background:#fff;font-size:15px;line-height:1;padding:0;font-weight:800;color:inherit}
+.mini b{min-width:14px;text-align:center;font-size:14px}
+.bteq{margin-left:auto;font-size:11.5px;line-height:1.25;text-align:right}
+@media (max-width:350px){.btrow{gap:3px;padding:5px 4px;font-size:11.5px}.mini button{width:21px;height:21px}.mini{gap:2px}.bteq{font-size:10.5px}}
 .proto{background:#fff;border:2px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center}
 .proto.on{border-color:var(--accent);background:#fff7ec}
 .proto .pl{font-weight:800;font-size:14px;margin-bottom:6px}
@@ -410,7 +421,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "37"
+  APP_VERSION: "42"
 };
 
 /* =========================================================
@@ -424,7 +435,7 @@ const PRODUCTS = [
   {sku:"ncr_modbus",  name:"NCR",  variant:"Modbus", family:"ncr",  proto:"modbus", group:"sensors", icon:"radar2", part:"ncr-modbus"},
   {sku:"ncr_hart",    name:"NCR",  variant:"HART",   family:"ncr",  proto:"hart",   group:"sensors", icon:"radar2", part:"ncr-hart-420"},
   {sku:"ncr_420",     name:"NCR",  variant:"4-20 mA",family:"ncr",  proto:"analog", group:"sensors", icon:"radar2", part:"ncr-hart-420"},
-  {sku:"bintrac",     name:"BinTrac", variant:"Load cell", family:"bintrac", proto:null, group:"sensors", icon:"loadcell", part:"bintrac-mount"},
+  {sku:"bintrac",     name:"BinTrac", variant:"Bin", family:"bintrac", proto:null, group:"sensors", icon:"loadcell", part:"bintrac-mount"},
   {sku:"smartbob",    name:"SmartBob",variant:"Modbus", family:"smartbob",proto:"modbus", group:"sensors", icon:"bob", part:"smartbob"},
   {sku:"smartbob_420",name:"SmartBob",variant:"4-20 mA",family:"smartbob",proto:"analog", group:"sensors", icon:"bob", part:"smartbob"},
   {sku:"ltx_cell",    name:"LTX", variant:"Cellular", family:"ltx", net:"cellular", group:"gateway", icon:"ltxcell", part:"ltx"},
@@ -440,6 +451,7 @@ const PRODUCTS = [
   {sku:"c50",         name:"C50", variant:"", family:"c50", group:"accessories", icon:"c50"}
 ];
 const P = Object.fromEntries(PRODUCTS.map(p=>[p.sku,p]));
+Object.defineProperty(P.bintrac,"variant",{get:()=>`Bin (${btLegs()} load cells)`});   // shown everywhere the order is listed
 const PROTO_LABEL = {modbus:"Modbus",hart:"HART",analog:"4-20 mA"};
 /* Order screen: sensor row, then protocol row for the selected sensor */
 const SENSOR_ROW = [
@@ -769,6 +781,16 @@ function tilesFor(group){
   return `<div class="tiles">`+PRODUCTS.filter(p=>p.group===group).map(p=>tileHTML(p)).join("")+`</div>`;
 }
 const famQty = f => f.skus.reduce((n,[,k])=>n+q(k),0);
+/* BinTrac: ask how many bins, and how many load cells each bin stands on. One SSB-100 per bin. */
+const btLegs = () => S.btLegs||4;
+function binTracAsk(){
+  const n=q("bintrac"), L=btLegs();
+  const box=(lbl,key,v,al)=>`<label class="btg"><span class="btl">${lbl}</span><input class="btin" type="number" inputmode="numeric" pattern="[0-9]*" min="${key==="bins"?0:1}" max="${key==="bins"?99:8}" value="${key==="bins"&&!n?"":v}" placeholder="0" data-bt="${key}" aria-label="${al}"></label>`;
+  return `<div class="grouphdr">BinTrac</div>
+  <div class="btrow ${n?'on':''}">${box("Bins","bins",n,"Number of bins")}${box("Legs/bin","legs",L,"Load cells per bin")}
+    <span class="bteq" id="bteq">${btEq(n,L)}</span></div>`;
+}
+function btEq(n,L){ return `= <b>${n*L}</b> load cells<br><b>${n}</b> SSB-100${n===1?"":"s"}`; }
 function rOrder(){
   const f = SENSOR_ROW.find(x=>x.fam===S.pick) || SENSOR_ROW[0];
   const one = f.skus.length===1;
@@ -778,11 +800,11 @@ function rOrder(){
   <div class="grouphdr">Sensors</div>
   <div class="tiles t4">${SENSOR_ROW.map(x=>`<div class="tile ${famQty(x)?'on':''} ${x.fam===f.fam?'pick':''}" data-pick="${x.fam}" role="button" aria-pressed="${x.fam===f.fam}">
       <span class="badge">×${famQty(x)}</span>${famPic(x)}<div class="nm">${x.name}</div></div>`).join("")}</div>
-  <div class="grouphdr">${f.name} ${one?"quantity":"protocol"}</div>
+  ${f.fam==="bintrac"?binTracAsk():`<div class="grouphdr">${f.name} ${one?"quantity":"protocol"}</div>
   <div class="protos ${one?"one":""}">${f.skus.map(([proto,k])=>`<div class="proto ${q(k)?'on':''}">
       <div class="pl">${one?f.name:PROTO_LABEL[proto]}</div>
       <div class="qty"><button data-dec="${k}" aria-label="fewer ${f.name} ${PROTO_LABEL[proto]||""}">−</button><b>${q(k)}</b><button data-inc="${k}" aria-label="more ${f.name} ${PROTO_LABEL[proto]||""}">+</button></div>
-    </div>`).join("")}</div>
+    </div>`).join("")}</div>`}
   <div class="grouphdr">Gateway & display</div>${tilesFor("gateway")}
   <div class="grouphdr">Power & accessories</div>${tilesFor("accessories")}`;
 }
@@ -832,7 +854,10 @@ function rConfirm(){
   const cu=commsUsed(), nu=netUsed(), warn=[];
   if(!S.sensors.length) warn.push("No sensors on the order.");
   if(!has("ltx") && !has("c100")) warn.push("No LTX or C-100 display on the order.");
-  if(!has("psdc")) warn.push("No PSDC power supply — you'll need your own 24 VDC supply.");
+  if(!has("psdc") && S.sensors.some(z=>z.sku!=="bintrac")) warn.push("No PSDC power supply — you'll need your own 24 VDC supply.");
+  if(has("bintrac") && q("bintrac_sum")!==q("bintrac")) warn.push(`Each BinTrac bin needs its own SSB-100 summing box: ${q("bintrac")} bin${q("bintrac")>1?"s":""}, ${q("bintrac_sum")} SSB-100.`);
+  if(has("bintrac") && !has("bintrac_ind")) warn.push("BinTrac bins need a BT260 indicator.");
+  if(has("bintrac_ind") && !has("ps17")) warn.push("The BT260 is powered by a PS-17 (12 VDC). None on the order.");
   if(nu.length>1) warn.push("Both LTX Cellular and LTX Ethernet are on the order.");
   return `
   <h2>Your order</h2>
@@ -976,16 +1001,11 @@ function connections(){
   else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to the LTX on RS-485 1 (or to a C-100 on EX-485)."});
   [["chiyu_bf430","Chiyu BF-430"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
-  // BinTrac: load cells → SSB-100 → BT260 (powered by the PS-17) → COM OUT → LTX BinTrac card
-  const ssb=has("bintrac_sum"), bt=has("bintrac_ind");
-  if(ssb && bt) C.push({id:"ssb_bt",title:"SSB-100 to BT260",from:"SSB-100",fromDev:"ssb",to:"BT260",toDev:"bt",
-    wires:[Wr("com+","+COM","cin+","COM IN +",S.mywire.rs_a||"","rs_a"),Wr("com-","−COM","cin-","COM IN −",S.mywire.rs_b||"","rs_b"),
-           Wr("v+","+12V","bins+","BINS 12V OUT +",S.mywire.pwr||"","pwr"),Wr("v-","−12V","bins-","BINS 12V OUT −",S.mywire.gnd||"","gnd")],
-    note:"SSB-100 to the BT260 BINS terminals: COM + − to COM IN + −, and 12V + − from the BINS 12V OUT + −."});
-  else if(ssb) C.push({id:"ssb_bt",title:"SSB-100",from:"SSB-100",fromDev:"ssb",to:"—",toDev:null,tbd:true,wires:[],note:"The SSB-100 connects to a BT260 indicator (BINS terminals)."});
+  // BinTrac: each bin's load cells → its own SSB-100 → BT260 BINS (bins chained) · PS-17 → BT260 · BT260 COM OUT → LTX BinTrac card
+  const bt=has("bintrac_ind");
   if(bt && has("ps17")) C.push({id:"ps17_bt",title:"PS-17 to BT260",from:"PS-17",fromDev:"ps17",to:"BT260",toDev:"bt",
-    wires:[Wr("p+","+12V","pwr+","12V IN +",S.mywire.pwr||"","pwr"),Wr("p-","−","pwr-","12V IN −",S.mywire.gnd||"","gnd")],
-    note:"PS-17 12 VDC to the BT260 12V IN + −. The BT260 powers the SSB-100 and load cells."});
+    wires:[Wr("p+","+12 (white)","pwr+","12V IN +","white","ps17p"),Wr("p-","−12 (black)","pwr-","12V IN −","black","ps17m")],
+    note:"PS-17 12 VDC to the BT260 12V IN: white +12 to +, black −12 to −. The BT260 powers the SSB-100s and load cells."});
   else if(bt) C.push({id:"ps17_bt",title:"BT260 power",from:"12 VDC supply",fromDev:null,to:"BT260",toDev:"bt",tbd:true,wires:[],note:"Power the BT260 from a 12 VDC supply (PS-17) on 12V IN + −."});
   if(bt && ltx) C.push({id:"bt_ltx",title:"BT260 to LTX",from:"BT260",fromDev:"bt",to:"LTX-100",toDev:"ltx",
     wires:[Wr("cout+","+COM OUT","bt_rxp","BinTrac card Rx+",S.mywire.rs_a||"","rs_a"),Wr("cout-","−COM OUT","bt_rxm","BinTrac card Rx−",S.mywire.rs_b||"","rs_b")],
@@ -1035,11 +1055,15 @@ function connections(){
         }
       } else notes.push("Add an LTX to see where this sensor lands.");
     } else if(p.family==="bintrac"){
-      const n=S.sensors.filter(z=>z.sku==="bintrac").indexOf(s)+1, K={exc_p:"exp",exc_m:"exm",sig_p:"sgp",sig_m:"sgm"}, T={exc_p:"+EX",exc_m:"−EX",sig_p:"+SIG",sig_m:"−SIG"};
-      if(has("bintrac_sum") && n<=8){ c.to="SSB-100"; c.toDev="ssb";
-        c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`c${n}_${K[r]}`,`LC ${n} ${T[r]}`,colorOf(s,r),r));
-        notes.push(`Load cell into SSB-100 channel LC ${n}.`); }
-      else { c.tbd=true; notes.push("Load cells wire into an SSB-100 summing box."); }
+      const bins=S.sensors.filter(z=>z.sku==="bintrac"), k=bins.indexOf(s), prev=bins[k-1];
+      const W4=(to,sfx,lbl)=>[Wr("com+","+COM",to==="bt"?"cin+":"com+"+sfx,lbl("+COM","COM IN +"),S.mywire.rs_a||"","rs_a"),Wr("com-","−COM",to==="bt"?"cin-":"com-"+sfx,lbl("−COM","COM IN −"),S.mywire.rs_b||"","rs_b"),
+                             Wr("v+","+12V",to==="bt"?"bins+":"v+"+sfx,lbl("+12V","BINS 12V OUT +"),S.mywire.pwr||"","pwr"),Wr("v-","−12V",to==="bt"?"bins-":"v-"+sfx,lbl("−12V","BINS 12V OUT −"),S.mywire.gnd||"","gnd")];
+      notes.push(`Its ${btLegs()} load cells land on the bin's own SSB-100 (LC 1 to LC ${btLegs()}), on their factory cables.`);
+      if(!bt){ c.tbd=true; notes.push("The SSB-100 connects to a BT260 indicator (BINS terminals)."); }
+      else if(!prev){ c.to="BT260"; c.toDev="bt"; c.wires=W4("bt","",(a,b)=>b);
+        notes.push("SSB-100 to the BT260 BINS terminals: +COM −COM to COM IN + −, +12V −12V to BINS 12V OUT + −."); }
+      else { c.to=`SSB-100 · ${prev.vessel||"Bin "+k}`; c.toDev=prev.id; c.daisy=true; c.binChain=true; c.wires=W4("ssb","b",(a,b)=>a);
+        notes.push("Chained from the previous bin's SSB-100: same terminal to same terminal (+COM, −COM, +12V, −12V)."); }
     }
     if(roles.some(r=>!colorOf(s,r))) notes.unshift("Pick this sensor's wire colors on the Identify wires step.");
     c.note=notes.join(" "); C.push(c);
@@ -1360,8 +1384,36 @@ function sensorDev(s){
   const p=P[s.sku], roles=sensorRoles(s.sku), keys=roles.map(r=>sKey(s,r));
   if(p.sku==="smartbob" && has("c100")){ const ch=S.sensors.filter(z=>z.sku==="smartbob"); return devSBTerm(ch[ch.length-1].id===s.id); }
   if(p.family==="ncr") return devNCR(p.proto==="modbus"?"modbus":"loop");
+  if(p.family==="bintrac") return devBinTrac(btLegs());
   const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
   return devPigtail(pic, roles, keys, s.factory?s.factory.map(w=>w.color):null);
+}
+/* One BinTrac bin: its load cells (legs) on top, each on its factory cable into the bin's own SSB-100.
+   The SSB-100's BT260 terminals sit along the bottom; a second set (…b) takes the cable on to the next bin's SSB-100. */
+function devBinTrac(legs=4){
+  const tw=15, bw=4*tw, gapB=16, W=Math.max(330,legs*(bw+gapB)+40), H=330, pos={}, by=150;
+  let b="";
+  const x0=(W-(legs*(bw+gapB)-gapB))/2;
+  // SSB-100 enclosure (gray box, green board)
+  b+=`<rect x="10" y="${by-22}" width="${W-20}" height="${H-by+10}" rx="12" fill="#d9dde1" stroke="#6b7277" stroke-width="2"/>
+      <rect x="${x0-10}" y="${by-8}" width="${legs*(bw+gapB)-gapB+20}" height="${H-by-26}" rx="4" fill="#2e7d32" stroke="#1b4d1e"/>`;
+  for(let i=0;i<legs;i++){ const bx=x0+i*(bw+gapB), cx=bx+bw/2;
+    // load cell (leg) and its factory cable into its channel
+    b+=`<path d="M${cx-16},58 L${cx},12 L${cx+16},58 Z" fill="#e8ebef" stroke="#14202e" stroke-width="2.4" stroke-linejoin="round"/>
+        <rect x="${cx-8}" y="30" width="16" height="16" rx="2" fill="#5b9bd5" stroke="#14202e"/>
+        <text x="${cx}" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#14202e">Leg ${i+1}</text>
+        <path d="M${cx},80 V${by}" stroke="#1f2327" stroke-width="7" stroke-linecap="round"/><path d="M${cx},80 V${by}" stroke="#3b4147" stroke-width="5"/>`;
+    for(let k=0;k<4;k++){ const tx=bx+k*tw;
+      b+=`<rect x="${tx}" y="${by}" width="${tw}" height="28" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${by+3}" width="${tw-6}" height="8" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${by+16}" width="${tw-8}" height="9" rx="1" fill="#2a2a2a"/>`; }
+    b+=`<text x="${cx}" y="${by+42}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">LC ${i+1}</text>`; }
+  b+=`<text x="${W/2}" y="${by+76}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">SSB-100</text>`;
+  // terminals to the BT260 (and on to the next bin)
+  const tx0=W/2-2*tw-4, ty=H-58;
+  ["com+","com-","v+","v-"].forEach((k,i)=>{ const tx=tx0+i*(tw+2);
+    b+=`<rect x="${tx}" y="${ty}" width="${tw}" height="30" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${ty+3}" width="${tw-6}" height="9" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${ty+17}" width="${tw-8}" height="10" rx="1" fill="#2a2a2a"/>
+        <text transform="translate(${tx+tw/2+3},${ty-4}) rotate(-90)" font-size="8" font-weight="700" fill="#fff">${["+COM","−COM","+12V","−12V"][i]}</text>`;
+    pos[k]=[tx+tw/2-3,ty+30,1]; pos[k+"b"]=[tx+tw/2+3,ty+30,1]; });
+  return {w:W,h:H,b,pos,nameAt:[16,16,"start"]};
 }
 /* SSB-100 Smart Summing Box: one 4-terminal block per load cell along the top, the BT260 connection along the bottom. */
 function devSSB(n){
@@ -1383,23 +1435,29 @@ function devSSB(n){
     +`<text x="${W/2+2*tw+10}" y="${H-28}" font-size="10" font-weight="700" fill="#14202e">to BT260 (BINS)</text>`;
   return {w:W,h:H,b,pos};
 }
-/* PS-17 12 VDC power supply: + and − on top, cord to the outlet at the bottom. */
+/* PS-17 (BinTrac power supply): gray box, blue BinTrac label. 12 VDC out (white +12, black −12), 115/230 VAC in. */
 function devPS17(){
-  const W=150, H=170, pos={};
-  let b=`<rect x="4" y="30" width="${W-8}" height="${H-60}" rx="8" fill="#2b2f33" stroke="#111" stroke-width="2"/>
-    <text x="${W/2}" y="96" text-anchor="middle" font-size="20" font-weight="900" fill="#fff">PS-17</text>
-    <text x="${W/2}" y="114" text-anchor="middle" font-size="11" fill="#d7dbdf">12 VDC</text>
-    <path d="M${W/2},${H-30} V${H-12}" stroke="#222" stroke-width="5"/><rect x="${W/2-12}" y="${H-14}" width="24" height="12" rx="2" fill="#444"/>
-    <text x="${W/2+18}" y="${H-4}" font-size="9" fill="#555">to outlet</text>`;
-  [["p+","+",W/2+26],["p-","−",W/2-26]].forEach(([k,l,cx])=>{ b+=`<circle cx="${cx}" cy="44" r="9" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M${cx-5},44h10M${cx},39v10" stroke="#14202e" stroke-width="1.6"/>
-      <text x="${cx}" y="70" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">${l==="+"?"+12V":"−"}</text>`; pos[k]=[cx,35,-1]; });
+  const W=200, H=210, pos={};
+  let b=`<rect x="4" y="22" width="${W-8}" height="${H-50}" rx="12" fill="#c9cdd1" stroke="#7d848b" stroke-width="2"/>
+    ${[[20,38],[W-20,38],[20,H-44],[W-20,H-44]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="5" fill="#aeb4ba" stroke="#666"/>`).join("")}
+    <rect x="30" y="48" width="${W-60}" height="${H-108}" rx="6" fill="#1f3f8f"/>
+    <text x="${W/2}" y="80" text-anchor="middle" font-size="20" font-weight="800" fill="#fff">BINTRAC</text>
+    <text x="${W/2}" y="98" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">PS17</text>
+    <rect x="44" y="108" width="${W-88}" height="16" rx="2" fill="#f2c200"/><text x="${W/2}" y="120" text-anchor="middle" font-size="9" font-weight="900" fill="#14202e">⚠ WARNING</text>
+    <text x="${W/2}" y="138" text-anchor="middle" font-size="6.5" fill="#fff">DANGEROUS VOLTAGES INSIDE</text>
+    <rect x="${W/2-50}" y="8" width="28" height="18" rx="3" fill="#2b2b2b"/>
+    <rect x="${W/2+26}" y="${H-30}" width="28" height="18" rx="3" fill="#2b2b2b"/><path d="M${W/2+40},${H-12} V${H}" stroke="#111" stroke-width="5"/>
+    <text x="${W/2+20}" y="${H-2}" text-anchor="end" font-size="10" font-weight="700" fill="#14202e">115/230 VAC</text>`;
+  [["p+","+12",W/2-44],["p-","−12",W/2-28]].forEach(([k,l,cx])=>{ pos[k]=[cx,8,-1]; });
+  b+=`<text x="${W/2-14}" y="6" font-size="9" font-weight="800" fill="#14202e">12 VDC out</text>`;
   return {w:W,h:H,b,pos};
 }
 /* BinTrac BT260 indicator, back (the board you wire). Terminals sit on the board's edges, so their wires leave sideways:
    pos = [x, y, sleeve direction, exit side (−1 left, +1 right)]. */
 function devBT260(){
   const W=520, H=500, pos={}, ink="#e8f1f8", pcb="#0f5f93";
-  const term=(x,y,key,side)=>{ pos[key]=[side<0?x:x+44,y+13,1,side];
+  const UP={"cin+":1,"cin-":1,"bins+":1,"bins-":1};
+  const term=(x,y,key,side)=>{ pos[key]=[side<0?x:x+44,y+13,UP[key]?-1:1,side];
     return `<rect x="${x}" y="${y}" width="44" height="26" fill="#2d7fd0" stroke="#1a4f86" stroke-width="1.2"/>
       <rect x="${x+(side<0?6:16)}" y="${y+5}" width="22" height="16" rx="2" fill="#c9ced3" stroke="#6b7177"/>
       <circle cx="${x+(side<0?17:27)}" cy="${y+13}" r="5" fill="#e6e9ec" stroke="#555"/><path d="M${x+(side<0?13:23)},${y+13}h8" stroke="#555" stroke-width="1.4"/>`; };
@@ -1456,10 +1514,9 @@ function systemDevSVG(forReport=false){
   sens.forEach(s=>devs[s.id]=sensorDev(s));
   if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
   const c100=has("c100"); if(c100) devs.c100=devC100(); if(c100&&has("c50")) devs.c50=devC50();
-  if(has("bintrac_sum")) devs.ssb=devSSB(Math.max(4,S.sensors.filter(z=>z.sku==="bintrac").length));
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
-  const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.ssb?["ssb"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
+  const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
     hubW=hubIds.reduce((a,k,i)=>a+devs[k].w+(i?hubGap(k):0),0);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
   let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
@@ -1476,7 +1533,7 @@ function systemDevSVG(forReport=false){
   // one sleeve per cable; band 1 = sensor cables, band 2 = TC-100 ↔ LTX / PSDC cables
   const W1=[], W2=[];
   const hub=hubIds.length>0;
-  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || c.daisy)) ? W2 : W1).push({c,ws}); });
+  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || (c.daisy && !c.binChain))) ? W2 : W1).push({c,ws}); });
   const band1=y+86; y=band1+W1.length*LANE+70;
   if(hub){ if(typeof hubPlaced!=="undefined"&&hubPlaced) hubIds.forEach(k=>place[k][1]=y);
     else { let hx=(Wd-hubW)/2-(psdc&&!c100?70:0); hubIds.forEach((k,i)=>{ if(i) hx+=hubGap(k); place[k]=[hx,y]; hx+=devs[k].w; }); }
@@ -2535,6 +2592,17 @@ function bind(){
     if(e.target.closest("button")) return;
     const k=el.dataset.tile; if(!q(k)) setQty(k,1);
   });
+  // BinTrac boxes: the totals follow each keystroke; the rest of the screen updates when the box is left
+  W.querySelectorAll("[data-bt]").forEach(el=>{
+    const read=()=>{ const v=parseInt(el.value,10); return isNaN(v)?null:v; };
+    el.oninput=()=>{ const v=read(), n=el.dataset.bt==="bins"?Math.max(0,Math.min(99,v||0)):q("bintrac"), L=el.dataset.bt==="legs"?Math.max(1,Math.min(8,v||1)):btLegs();
+      const e=document.getElementById("bteq"); if(e) e.innerHTML=btEq(n,L); };
+    el.onchange=()=>{ const v=read();
+      if(el.dataset.bt==="bins") setQty("bintrac",v||0);
+      else { S.btLegs=Math.max(1,Math.min(8,v||4)); save(); track("bintrac_legs",{legs:S.btLegs}); render(); } };
+    el.onkeydown=e=>{ if(e.key==="Enter") el.blur(); };
+    el.onfocus=()=>el.select();
+  });
   W.querySelectorAll("[data-inc]").forEach(b=>b.onclick=()=>setQty(b.dataset.inc,q(b.dataset.inc)+1));
   W.querySelectorAll("[data-dec]").forEach(b=>b.onclick=()=>setQty(b.dataset.dec,q(b.dataset.dec)-1));
   const findS=id=>S.sensors.find(s=>s.id===id);
@@ -2594,6 +2662,7 @@ function bind(){
 }
 function setQty(k,v){
   S.qty[k]=Math.max(0,Math.min(99,v)); if(!S.qty[k]) delete S.qty[k];
+  if(k==="bintrac"){ if(q("bintrac")) S.qty.bintrac_sum=q("bintrac"); else delete S.qty.bintrac_sum; }   // one SSB-100 per bin
   syncSensors(); save(); track("item_qty",{sku:k,qty:q(k)});
   render();
 }
