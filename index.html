@@ -1,4 +1,4 @@
-<!-- Version 29 — BST Installer App -->
+<!-- Version 30 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -219,9 +219,14 @@ details.card summary::-webkit-details-marker{display:none}
 /* in-app setup tool sheet */
 .sheet{position:fixed;inset:0;z-index:60;background:#fff;display:flex;flex-direction:column}
 .sheethead{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--ink);color:#fff;padding-top:calc(10px + env(safe-area-inset-top,0px))}
-.sheethead b{flex:1}
+.sheethead b{flex:1;min-width:0;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheethead a{white-space:nowrap}
 .sheethead a{color:#ffd29a;font-size:14px}
 .sheet iframe{flex:1;border:0;width:100%}
+.pdfpages{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;background:#525659;padding:10px 0}
+.pdfpages canvas{display:block;width:calc(100% - 16px);max-width:900px;height:auto;margin:0 auto 10px;background:#fff;box-shadow:0 2px 8px #0006}
+.pdfpages .pdfmsg{color:#fff;text-align:center;padding:30px 16px;font-size:15px}
+.pdfpages .pdfmsg a{color:#ffd29a}
 
 /* email FAB + modal */
 .fab{position:fixed;right:16px;bottom:calc(86px + var(--safe-b));z-index:40;width:56px;height:56px;border-radius:50%;
@@ -341,9 +346,9 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 <button class="fab hidden" id="fab" aria-label="Email me a one-page guide" title="Email me a one-page guide">✉</button>
 
 <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true">
-  <div class="sheethead"><b id="sheetTitle">Setup</b><a id="sheetExt" target="_blank" rel="noopener">Open in new tab ↗</a>
-    <button class="btn sm" id="sheetClose">Done</button></div>
+  <div class="sheethead"><button class="btn sm" id="sheetClose">‹ Back to app</button><b id="sheetTitle">Setup</b><a id="sheetExt" target="_blank" rel="noopener">New tab ↗</a></div>
   <iframe id="sheetFrame" title="Sensor setup tool" allow="fullscreen"></iframe>
+  <div id="sheetPdf" class="pdfpages hidden"></div>
 </div>
 
 <div class="walk hidden" id="walk" role="dialog" aria-modal="true">
@@ -396,7 +401,7 @@ const CONFIG = {
   SUPABASE_URL: "https://yxlvxolgrdvpkvvqwaoa.supabase.co",          // Project URL, e.g. "https://abcd1234.supabase.co"
   SUPABASE_ANON_KEY: "sb_publishable_nEnd0eDrbX1AopNnLEl5KA_WURSl0qw",     // "anon public" key (eyJ…) OR "publishable" key (sb_publishable_…). NEVER the service_role / secret key.
   SETUP_LINKS: {
-    c100: "C-100-Setup.pdf",
+    c100: "https://binmastercody.github.io/c100/",
     cncr: {modbus:"CNCR-Quick-Setup-Modbus.pdf", hart:"CNCR-Quick-Setup-HART.pdf", analog:"CNCR-Quick-Setup-420mA.pdf"},
     ncr:  "BinDisc-NCR-86.pdf",   // PDF in this repo (opens in the phone's PDF viewer)
     bintrac: "",   // not available yet
@@ -405,7 +410,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "29"
+  APP_VERSION: "30"
 };
 
 /* =========================================================
@@ -1026,7 +1031,7 @@ function connections(){
 const trunc=(t,n)=>{t=String(t);return t.length>n?t.slice(0,n-1)+"…":t};
 function connSVG(c){
   const n=Math.max(c.wires.length,1), rowH=30, top=34, H=top+n*rowH+8, Wd=360, bw=120;
-  const seg=(x1,x2,y,col)=>`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#0004" stroke-width="7" stroke-linecap="round"/><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="5" stroke-linecap="round"/>`;
+  const seg=(x1,x2,y,col)=>`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#0004" stroke-width="7.7" stroke-linecap="round"/><line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${col}" stroke-width="5.5" stroke-linecap="round"/>`;
   let g=`<svg viewBox="0 0 ${Wd} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" font-size="11">
   <rect x="1" y="1" width="${bw}" height="${H-2}" rx="8" fill="#f3f5f8" stroke="#14202e" stroke-width="1.5"/>
   <rect x="${Wd-bw-1}" y="1" width="${bw}" height="${H-2}" rx="8" fill="#f3f5f8" stroke="#14202e" stroke-width="1.5"/>
@@ -1092,14 +1097,14 @@ setInterval(()=>{ if(!S.bench.start || S.bench.end) return; const t=fmtTime(benc
 function lead(x1,y1,x2,y2,c){
   const st=wireStroke(c);
   if(!st) return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9aa3ad" stroke-width="3" stroke-dasharray="5 4"/>`;
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0008" stroke-width="7.4" stroke-linecap="round"/>
-          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${st}" stroke-width="5" stroke-linecap="round"/>`;
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#0008" stroke-width="8.1" stroke-linecap="round"/>
+          <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${st}" stroke-width="5.5" stroke-linecap="round"/>`;
 }
 /* small wire-ID tag; drawn after the leads so it sits on top */
 function tag(x,y,id){ const w=id.length*6.6+10;
   return `<rect x="${x-w/2}" y="${y-9}" width="${w}" height="17" rx="5" fill="#14202e" stroke="#fff" stroke-width="1.5"/>
     <text x="${x}" y="${y+3.6}" text-anchor="middle" font-size="10.5" font-weight="800" fill="#fff" font-family="ui-monospace,Menlo,Consolas,monospace">${id}</text>`; }
-const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6" fill="${wireStroke(c)||"#fff"}" stroke="#14202e" stroke-width="2" ${c?"":'stroke-dasharray="2 2"'}/>`;
+const dot=(x,y,c)=>`<circle cx="${x}" cy="${y}" r="6.6" fill="${wireStroke(c)||"#fff"}" stroke="#14202e" stroke-width="2" ${c?"":'stroke-dasharray="2 2"'}/>`;
 const halo=(x,y,t,o="")=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="11" font-weight="800" stroke="#fff" stroke-width="4" paint-order="stroke" ${o}>${t}</text>`;
 const scr=(cx,cy,r=8)=>`<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#333" stroke-width="1.6"/><path d="M${cx-r*.55},${cy}h${r*1.1}M${cx},${cy-r*.55}v${r*1.1}" stroke="#333" stroke-width="1.6"/>`;
 const fsvg=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial">${b}</svg>`;
@@ -1221,8 +1226,8 @@ function devPigtail(pic, roles, keys, factory){
   const n=roles.length, pos={}; let b=pic?nest(pic,130,4,100,96):"";
   b+=`<rect x="172" y="100" width="16" height="22" rx="4" fill="#3b4146"/>`;
   roles.forEach((r,i)=>{ const ex=n===1?180:70+i*(220/(n-1)), sx=176+i*(8/Math.max(1,n-1)), fc=factory&&factory[i]?wireStroke(factory[i]):null;
-    b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc?"#0007":"#3b4146"}" stroke-width="${fc?5.4:3}"/>`;
-    if(fc) b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc}" stroke-width="3.4"/><rect x="${ex-5}" y="178" width="10" height="8" rx="2" fill="#f5d327" stroke="#7a6400"/>`;
+    b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc?"#0007":"#3b4146"}" stroke-width="${fc?5.9:3}"/>`;
+    if(fc) b+=`<path d="M${sx},122 C${sx},160 ${ex},150 ${ex},182" fill="none" stroke="${fc}" stroke-width="3.7"/><rect x="${ex-5}" y="178" width="10" height="8" rx="2" fill="#f5d327" stroke="#7a6400"/>`;
     b+=`
         <text x="${ex}" y="${n>2?178:176}" text-anchor="${ex<180?"end":"start"}" dx="${ex<180?-8:8}" font-size="9.5" font-weight="700" fill="#3a4a5c">${roleLabel(r)}</text>`;
     pos[keys[i]]=[ex,184,1]; });
@@ -1305,9 +1310,9 @@ function devSBTerm(last){
     <text x="216" y="${tY+50}" text-anchor="middle" font-size="10.5" fill="#14202e">3    4    5</text>
     <!-- power: its own 8-30 VDC cable, green lead to the ground screw -->
     <circle cx="112" cy="${tY+104}" r="9" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M106,${tY+104}h12M112,${tY+98}v12" stroke="#14202e" stroke-width="1.6"/>
-    <path d="M62,${tY+34} L66,${tY+118}" stroke="#0007" stroke-width="5.4"/><path d="M62,${tY+34} L66,${tY+118}" stroke="${pw}" stroke-width="3.4"/>
-    <path d="M86,${tY+34} L72,${tY+118}" stroke="#0007" stroke-width="5.4"/><path d="M86,${tY+34} L72,${tY+118}" stroke="${gn}" stroke-width="3.4"/>
-    <path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#0007" stroke-width="5.4"/><path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#3aa845" stroke-width="3.4"/>
+    <path d="M62,${tY+34} L66,${tY+118}" stroke="#0007" stroke-width="5.9"/><path d="M62,${tY+34} L66,${tY+118}" stroke="${pw}" stroke-width="3.7"/>
+    <path d="M86,${tY+34} L72,${tY+118}" stroke="#0007" stroke-width="5.9"/><path d="M86,${tY+34} L72,${tY+118}" stroke="${gn}" stroke-width="3.7"/>
+    <path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#0007" stroke-width="5.9"/><path d="M72,${tY+116} L82,${tY+86} L96,${tY+86} L104,${tY+100}" fill="none" stroke="#3aa845" stroke-width="3.7"/>
     <rect x="62" y="${tY+118}" width="14" height="44" fill="#6b7177" stroke="#3b4147"/>
     <text x="84" y="${tY+152}" font-size="15" font-weight="800" fill="#14202e">8-30 VDC</text>
     <!-- shield splice: tied together, no terminal -->
@@ -1444,7 +1449,7 @@ function systemDevSVG(forReport=false){
         const st=wireStroke(w.color)||"#cfd6de", off=(k-(n-1)/2)*4;
         [[a,e.pa],[b,e.pb]].forEach(([t,p])=>{
           const fd=`M${t[0]},${t[1]} C${t[0]},${t[1]+t[2]*FAN*.6} ${p[0]+off},${p[1]-t[2]*FAN*.45} ${p[0]+off},${p[1]}`;
-          wg+=`<path d="${fd}" fill="none" stroke="#0007" stroke-width="6" stroke-linecap="round"/><path d="${fd}" fill="none" stroke="${st}" stroke-width="3.8" stroke-linecap="round" ${w.color?"":'stroke-dasharray="5 4"'}/>`;
+          wg+=`<path d="${fd}" fill="none" stroke="#0007" stroke-width="6.6" stroke-linecap="round"/><path d="${fd}" fill="none" stroke="${st}" stroke-width="4.2" stroke-linecap="round" ${w.color?"":'stroke-dasharray="5 4"'}/>`;
           wg+=dot(t[0],t[1],w.color);
           const id=wireId(w); (keyMap[id]=keyMap[id]||new Set()).add(w.color||"");
         });
@@ -1553,13 +1558,13 @@ function rConfigure(){
   ${fams.map(f=>{ const url=CONFIG.SETUP_LINKS[f], mine=S.sensors.filter(s=>P[s.sku].family===f);
     return `<div class="card"><div class="sensorhead">${famPic(SENSOR_ROW.find(r=>r.fam===f)||{icon:"radar"})}<div class="grow"><b>${NAMES[f]}</b></div></div>
       ${url && typeof url==="object"
-          ? [...new Set(mine.map(s=>P[s.sku].proto))].filter(pr=>url[pr]).map(pr=>`<a class="linkbtn" href="${url[pr]}" target="_blank" rel="noopener" data-guide="${f}_${pr}">Open ${NAMES[f]} ${PROTO_LABEL[pr]} Bluetooth setup guide (PDF) <span>›</span></a>`).join("")
-          : url?`<button class="linkbtn" style="width:100%" data-opensetup="${f}">Open ${NAMES[f]} setup guide${/\.pdf$/i.test(url)?" (PDF)":""} <span>›</span></button>`
+          ? [...new Set(mine.map(s=>P[s.sku].proto))].filter(pr=>url[pr]).map(pr=>`<a class="linkbtn" href="${url[pr]}" data-pdf="${url[pr]}" data-pdfname="${NAMES[f]} ${PROTO_LABEL[pr]} setup" data-guide="${f}_${pr}">Open ${NAMES[f]} ${PROTO_LABEL[pr]} Bluetooth setup guide <span>›</span></a>`).join("")
+          : url?`<button class="linkbtn" style="width:100%" data-opensetup="${f}">Open ${NAMES[f]} setup guide <span>›</span></button>`
            :`<div class="linkbtn disabled">${NAMES[f]} setup guide coming soon</div>`}
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || `<div class="callout warn">No sensors on this order.</div>`}
   ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div></div>
-    <a class="linkbtn" href="${CONFIG.SETUP_LINKS.c100}" target="_blank" rel="noopener" data-guide="c100">Open C-100 setup guide (PDF) <span>›</span></a>
+    <button class="linkbtn" style="width:100%" data-opensetup="c100">Open C-100 setup guide <span>›</span></button>
     <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
   ${setupFormCard()}
   <div class="card"><h3>Bench test</h3>
@@ -1746,7 +1751,7 @@ function systemSVG(){
         const t=best.slice(); const [e]=t.splice(i,1); t.splice(k,0,e); const c=cost(t); if(c<bc){ best=t; bc=c; improved=true; } }
       if(!improved) break; }
     best.forEach((e,i)=>{ const ly=top+10+i*LANE, d=orth(e.up,ly,e.dn), st=wireStroke(e.w.color)||"#cfd6de";
-      wg+=`<path d="${d}" fill="none" stroke="#0006" stroke-width="4.6" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${st}" stroke-width="2.8" stroke-linejoin="round" ${e.w.color?"":'stroke-dasharray="4 3"'}/>`;
+      wg+=`<path d="${d}" fill="none" stroke="#0006" stroke-width="5.1" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${st}" stroke-width="3.1" stroke-linejoin="round" ${e.w.color?"":'stroke-dasharray="4 3"'}/>`;
       // tag on the vertical drop at the upper end, staggered so neighbours don't touch
       const id=wireId(e.w), dir=e.up[2]>0?1:-1, tw_=id.length*6.6+10;
       let ty=e.up[1]+dir*12;
@@ -1818,7 +1823,7 @@ function wireDiagramSVG(forReport=false){
   ${forReport?"":`<text x="${Wd-16}" y="26" text-anchor="end" fill="#c0392b" font-size="11">Generated from the order — check against BinMaster drawings</text>`}`;
   const box=(x,y,w,h,t,sub,fill="#f3f5f8")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${fill}" stroke="#14202e" stroke-width="2"/>
     <text x="${x+w/2}" y="${y+22}" text-anchor="middle" font-weight="800">${t}</text>${sub?`<text x="${x+w/2}" y="${y+40}" text-anchor="middle" font-size="11" fill="#3a4a5c">${sub}</text>`:""}`;
-  const line=(pts,c,w=3,dash="")=>`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${w}" ${dash?`stroke-dasharray="${dash}"`:""} stroke-linejoin="round"/>`;
+  const line=(pts,c,w=3,dash="")=>`<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="${(w*1.1).toFixed(2)}" ${dash?`stroke-dasharray="${dash}"`:""} stroke-linejoin="round"/>`;
 
   // Gateway (LTX) or display
   const gwName = ltx ? `LTX-100 (${net||"—"})` : disp ? "C-100 Display" : "Controller";
@@ -2207,28 +2212,63 @@ function setupLinks(f){
   if(typeof u==="string") return [[NAMES[f],abs(u)]];
   return [...new Set(S.sensors.filter(s=>P[s.sku].family===f).map(s=>P[s.sku].proto))].filter(p=>u[p]).map(p=>[`${NAMES[f]} ${PROTO_LABEL[p]}`,abs(u[p])]);
 }
-function openSetup(f){
-  const url=CONFIG.SETUP_LINKS[f]; if(!url) return;
-  if(/\.pdf($|[?#])/i.test(url)){ window.open(url,"_blank","noopener"); track("setup_open",{family:f,pdf:true}); return; }
-  document.getElementById("sheetTitle").textContent=NAMES[f]+" setup";
+/* setup guides open inside the app, with a "Back to app" bar. PDFs are drawn page by page with pdf.js,
+   so the phone never leaves the app (iPhone home-screen apps have no back button). */
+const PDFJS="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+let pdfjsReady=null;
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(!pdfjsReady) pdfjsReady=new Promise((ok,bad)=>{ const sc=document.createElement("script"); sc.src=PDFJS+"pdf.min.js";
+    sc.onload=()=>{ if(!window.pdfjsLib) return bad(new Error("pdf.js missing")); pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js"; ok(pdfjsLib); };
+    sc.onerror=()=>{ pdfjsReady=null; bad(new Error("pdf.js load failed")); }; document.head.appendChild(sc); });
+  return pdfjsReady;
+}
+function showSheet(title,url){
+  document.getElementById("sheetTitle").textContent=title;
   document.getElementById("sheetExt").href=url;
-  document.getElementById("sheetFrame").src=url;
-  document.getElementById("sheet").classList.remove("hidden");
-  document.body.style.overflow="hidden";
-  track("setup_open",{family:f});
-}
-function openSetupPage(file,name){
-  document.getElementById("sheetTitle").textContent=name;
-  document.getElementById("sheetExt").href=file;
-  document.getElementById("sheetFrame").src=file;
   document.getElementById("sheet").classList.remove("hidden"); document.body.style.overflow="hidden";
-  track("setup_open",{page:file});
+  if(!history.state || !history.state.sheet) history.pushState({sheet:1},"");   // phone back button closes the guide
 }
-function closeSetup(){
+let pdfRun=0;
+async function openPdf(url,title){
+  const fr=document.getElementById("sheetFrame"), box=document.getElementById("sheetPdf"), run=++pdfRun;
+  fr.classList.add("hidden"); fr.src="about:blank"; box.classList.remove("hidden"); box.scrollTop=0;
+  box.innerHTML=`<div class="pdfmsg">Loading the guide…</div>`;
+  showSheet(title,url);
+  try{
+    const lib=await loadPdfJs(), doc=await lib.getDocument(url).promise; if(run!==pdfRun) return;
+    box.innerHTML="";
+    const dpr=Math.min(window.devicePixelRatio||1,2.5), cssW=Math.min(box.clientWidth-16||360,900);
+    for(let n=1;n<=doc.numPages;n++){ const pg=await doc.getPage(n); if(run!==pdfRun) return;
+      const v1=pg.getViewport({scale:1}), vp=pg.getViewport({scale:cssW/v1.width*dpr});
+      const cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height); box.appendChild(cv);
+      await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise; }
+  }catch(e){ if(run!==pdfRun) return;
+    // no pdf.js (offline, blocked): show the PDF in a frame, with a link as a last resort
+    box.classList.add("hidden"); fr.classList.remove("hidden"); fr.src=url;
+    box.innerHTML=`<div class="pdfmsg">Couldn't draw the guide here. <a href="${url}" target="_blank" rel="noopener">Open it in a new tab</a>.</div>`; }
+}
+function openPage(url,title){
+  pdfRun++; const fr=document.getElementById("sheetFrame"), box=document.getElementById("sheetPdf");
+  box.classList.add("hidden"); box.innerHTML=""; fr.classList.remove("hidden"); fr.src=url;
+  showSheet(title,url);
+}
+function openSetup(f){
+  const L=setupLinks(f); if(!L.length) return;
+  const [name,url]=L[0];
+  if(/\.pdf($|[?#])/i.test(url)) openPdf(url,name+" setup"); else openPage(url,name+" setup");
+  track("setup_open",{family:f,pdf:/\.pdf/i.test(url)});
+}
+function openSetupPage(file,name){ if(/\.pdf($|[?#])/i.test(file)) openPdf(file,name); else openPage(file,name); track("setup_open",{page:file}); }
+function closeSetup(fromPop){
+  pdfRun++;
   document.getElementById("sheet").classList.add("hidden");
   document.getElementById("sheetFrame").src="about:blank";
+  const box=document.getElementById("sheetPdf"); box.innerHTML=""; box.classList.add("hidden");
   document.body.style.overflow="";
+  if(!fromPop && history.state && history.state.sheet) history.back();
 }
+window.addEventListener("popstate",()=>{ if(!document.getElementById("sheet").classList.contains("hidden")) closeSetup(true); });
 
 /* ---------- Photos: stored on the phone (IndexedDB), uploaded best-effort to Supabase Storage ---------- */
 const PHOTO_BUCKET="yellow-sheets";
@@ -2402,7 +2442,8 @@ function bind(){
   const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
-  W.querySelectorAll("[data-guide]").forEach(a=>a.onclick=()=>track("setup_open",{guide:a.dataset.guide}));
+  W.querySelectorAll("[data-guide]").forEach(a=>a.onclick=e=>{ track("setup_open",{guide:a.dataset.guide});
+    if(a.dataset.pdf){ e.preventDefault(); openPdf(a.dataset.pdf,a.dataset.pdfname||"Setup guide"); } });
   const pr=W.querySelector("#previewReport"); if(pr) pr.onclick=openReport;
   if(STEPS[S.step].id==="configure") probePages();
   W.querySelectorAll("[data-delwire]").forEach(b=>b.onclick=()=>{const s=findS(b.dataset.delwire); s.wires.splice(+b.dataset.wi,1); save(); render();});
@@ -2469,7 +2510,7 @@ document.getElementById("rPrint").onclick=()=>{ const fr=document.getElementById
 document.getElementById("mailCancel").onclick=closeMail;
 document.getElementById("mailSend").onclick=sendGuide;
 document.getElementById("mail").onclick=e=>{ if(e.target.id==="mail") closeMail(); };
-document.getElementById("sheetClose").onclick=closeSetup;
+document.getElementById("sheetClose").onclick=()=>closeSetup(false);
 
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") snap(); });
 
