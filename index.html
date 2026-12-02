@@ -1,4 +1,4 @@
-<!-- Version 44 — BST Installer App -->
+<!-- Version 45 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -421,7 +421,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "44"
+  APP_VERSION: "45"
 };
 
 /* =========================================================
@@ -905,35 +905,159 @@ function binTracSetupCard(){
     ${chk("bt_setup","BT260 set up (bins on, L.C. CAP and FULL entered)")}
   </div>`;
 }
-/* How to install the BinTrac load cell brackets on the bin legs (from the BinTrac installation manual) */
+/* ---------- BinTrac bracket install: video, tools, and looping step animations (from HerdStar's install video) ---------- */
+const BT_VIDEO="J58CAl46Q1A";
+const BT_TOOLS=["1-1/8 in. open-end wrench (1-1/2 in. for 15K load cells)","3/4 in. wrench","1/2 in. drill","1/2 in. hammer drill","1/4 in. metal bit","1/2 in. metal bit",
+  "1/2 in. concrete bit","Angle square","Calibrated torque wrench","3/4 in. socket","Large flat-head screwdriver","Marker"];
+const AINK="#14202e", STEEL="#c3cad1", STEEL2="#9aa4ad", BLK="#1f2226", GOLD="#d9b23a", ORG="#f28c1b";
+/* show a piece only during part of the loop: from..to are 0–1 of dur */
+const showAt=(from,to,dur)=>`<animate attributeName="opacity" dur="${dur}s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;${from};${to};1" values="0;1;0;0"/>`;
+const fadeIn=(from,dur)=>`<animate attributeName="opacity" dur="${dur}s" repeatCount="indefinite" keyTimes="0;${from};${Math.min(.999,from+.05)};.97;1" values="0;0;1;1;0"/>`;
+const svgBox=(body,label)=>`<svg viewBox="0 0 360 230" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" role="img" aria-label="${label}" style="width:100%;height:auto;background:#f6f7f9;border-radius:10px">${body}</svg>`;
+/* the A-frame bracket, front view (from the BinTrac component drawing) */
+function aFrame(x,y,s=1){ return `<g transform="translate(${x},${y}) scale(${s})">
+  <path d="M-80,0 H-60 L-28,-128 H28 L60,0 H80 V-8 H-80 Z" fill="${BLK}"/>
+  <path d="M-62,-6 L-30,-126 H30 L62,-6" fill="${BLK}" stroke="#000" stroke-width="1"/>
+  <path d="M-34,-12 Q-38,-12 -36,-22 L-24,-72 Q-22,-78 -14,-78 H14 Q22,-78 24,-72 L36,-22 Q38,-12 34,-12 Z" fill="#e9ecef"/>
+  <rect x="-80" y="-8" width="20" height="8" fill="${BLK}"/><rect x="60" y="-8" width="20" height="8" fill="${BLK}"/>
+  <ellipse cx="-70" cy="-4" rx="6" ry="2.5" fill="#666"/><ellipse cx="70" cy="-4" rx="6" ry="2.5" fill="#666"/>
+  <rect x="-15" y="-138" width="30" height="5" rx="1" fill="${GOLD}"/><path d="M-9,-148 h18 v10 h-18 z" fill="${GOLD}" stroke="#8a6d10"/>
+  <text x="0" y="-100" text-anchor="middle" font-size="9" font-weight="800" fill="#cfd3d7" letter-spacing="2">BINTRAC</text></g>`; }
+/* W-style bin leg, front view */
+const wLeg=(x,y1,y2,w=70)=>`<g><rect x="${x}" y="${y1}" width="${w}" height="${y2-y1}" fill="${STEEL}" stroke="${STEEL2}"/>
+  <rect x="${x+w*0.22}" y="${y1}" width="${w*0.56}" height="${y2-y1}" fill="#b4bcc4"/><path d="M${x+w*0.22},${y1}V${y2}M${x+w*0.78},${y1}V${y2}" stroke="${STEEL2}"/></g>`;
+
+/* Step One a: remove the footpad, slide the bracket in 3/8 in. from the leg */
+function btAnimSet(){ const D=7;
+  return svgBox(`<rect x="0" y="196" width="360" height="34" fill="#d5d8dc"/>
+    <text x="12" y="20" font-size="13" font-weight="800" fill="${AINK}">Set the bracket 3/8 in. from the leg</text>
+    ${wLeg(70,26,194,70)}
+    <g><rect x="52" y="190" width="106" height="8" rx="1" fill="#8d969e"/><circle cx="105" cy="194" r="3" fill="#555"/>
+      <animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" keyTimes="0;.12;.3;1" values="0 0;0 0;-160 0;-160 0"/></g>
+    <text x="105" y="222" text-anchor="middle" font-size="11" font-weight="700" fill="${AINK}">remove footpad${showAt(0,.3,D)}</text>
+    <g>${aFrame(0,196,0.9)}<animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" keyTimes="0;.32;.55;1" values="420 0;420 0;222 0;222 0"/></g>
+    <g opacity="0">${fadeIn(.58,D)}
+      <path d="M141,132 H183" stroke="${ORG}" stroke-width="2.5"/><path d="M141,124 V140 M183,124 V140" stroke="${ORG}" stroke-width="2.5"/>
+      <path d="M141,132 l7,-4 v8 z M183,132 l-7,-4 v8 z" fill="${ORG}"/>
+      <text x="143" y="160" font-size="14" font-weight="900" fill="${ORG}">3/8 in.</text>
+      <text x="200" y="222" text-anchor="middle" font-size="11" font-weight="700" fill="${AINK}">C-channel centered under the load cell</text></g>`,
+    "Animation: remove the footpad, then slide the bracket in 3/8 inch from the leg");
+}
+/* Step One b: mark, drill 1/4 in. pilot then 1/2 in., bolt through with the backing plate, torque */
+function btAnimDrill(){ const D=9, hy=[96,122,148], x=180;
+  let marks="", pil="", big="", bolts="";
+  hy.forEach((y,i)=>{ marks+=`<circle cx="${x}" cy="${y}" r="2.4" fill="${AINK}" opacity="0">${fadeIn(.14+i*.03,D)}</circle>`;
+    pil+=`<circle cx="${x}" cy="${y}" r="3" fill="#2a2e33" opacity="0">${fadeIn(.28+i*.06,D)}</circle>`;
+    big+=`<circle cx="${x}" cy="${y}" r="6" fill="#2a2e33" opacity="0">${fadeIn(.5+i*.06,D)}</circle>`;
+    bolts+=`<g opacity="0">${fadeIn(.76,D)}<path d="M${x-7},${y-4} l7,-4 l7,4 v8 l-7,4 l-7,-4 z" fill="${GOLD}" stroke="#8a6d10"/><circle cx="${x}" cy="${y}" r="3" fill="#e8d58a"/></g>`; });
+  const drill=(from,to,ys)=>`<g opacity="0"><animate attributeName="opacity" dur="${D}s" repeatCount="indefinite" calcMode="discrete" keyTimes="0;${from};${to};1" values="0;1;0;0"/>
+      <g><animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" calcMode="discrete" keyTimes="${[0,...ys.map((_,i)=>(from+(to-from)*i/ys.length).toFixed(3)),1].join(";")}" values="${[ys[0],...ys,ys[ys.length-1]].map(y=>"0 "+(y-hy[0])).join(";")}"/>
+      <rect x="${x+4}" y="${hy[0]-1.5}" width="34" height="3" fill="#8f979e"/><rect x="${x+38}" y="${hy[0]-9}" width="46" height="18" rx="4" fill="#f2c200" stroke="#7a6100"/>
+      <rect x="${x+66}" y="${hy[0]+6}" width="14" height="30" rx="3" fill="#2b2b2b"/></g></g>`;
+  return svgBox(`<rect x="0" y="196" width="360" height="34" fill="#d5d8dc"/>
+    <text x="12" y="20" font-size="13" font-weight="800" fill="${AINK}">Mark, drill, bolt through the leg</text>
+    ${wLeg(130,26,196,100)}
+    <line x1="${x}" y1="70" x2="${x}" y2="70" stroke="${AINK}" stroke-width="2"><animate attributeName="y2" dur="${D}s" repeatCount="indefinite" keyTimes="0;.02;.12;.97;1" values="70;70;170;170;70"/></line>
+    ${marks}${pil}${big}
+    <rect x="${x-11}" y="80" width="22" height="84" rx="10" fill="${GOLD}" stroke="#8a6d10" opacity="0">${fadeIn(.72,D)}</rect>${bolts}
+    ${drill(.26,.46,hy)}${drill(.48,.68,hy)}
+    <text x="250" y="60" font-size="13" font-weight="900" fill="${ORG}" opacity="0">1/4 in. pilot${showAt(.26,.47,D)}</text>
+    <text x="250" y="60" font-size="13" font-weight="900" fill="${ORG}" opacity="0">1/2 in. hole${showAt(.48,.7,D)}</text>
+    <text x="232" y="60" font-size="13" font-weight="900" fill="${ORG}" opacity="0">torque 33 ft-lbs${fadeIn(.8,D)}</text>
+    <text x="250" y="60" font-size="13" font-weight="900" fill="${ORG}" opacity="0">mark the line${showAt(.01,.25,D)}</text>`,
+    "Animation: mark a line on the leg, drill a quarter inch pilot then a half inch hole, bolt through with the backing plate and torque to 33 foot-pounds");
+}
+/* Step Two: turn the lifting bolt (marked line) until the leg is 1/2 in. off the pad */
+function btAnimLift(){ const D=8;
+  let count=""; for(let i=0;i<=8;i++) count+=`<text x="300" y="92" text-anchor="middle" font-size="30" font-weight="900" fill="${ORG}" opacity="0">${i}${showAt((i/9*.85).toFixed(3),i===8?.999:((i+1)/9*.85).toFixed(3),D)}</text>`;
+  return svgBox(`<rect x="0" y="196" width="360" height="34" fill="#d5d8dc"/>
+    <text x="12" y="20" font-size="13" font-weight="800" fill="${AINK}">Lift: 8 turns, 1/2 in. under the leg</text>
+    <g><animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" keyTimes="0;.85;.97;1" values="0 0;0 -9;0 -9;0 0"/>
+      ${wLeg(92,30,196,76)}<rect x="116" y="112" width="28" height="56" fill="#3a3e44"/>
+      ${[124,140,156].map(y=>`<circle cx="130" cy="${y}" r="4" fill="${GOLD}"/>`).join("")}</g>
+    ${aFrame(130,198,0.88)}
+    <g transform="translate(300,150)"><circle r="26" fill="#fff" stroke="${AINK}" stroke-width="1.5"/>
+      <g><animateTransform attributeName="transform" type="rotate" dur="${D}s" repeatCount="indefinite" keyTimes="0;.85;1" values="0;2880;2880"/>
+        <path d="M-15,0 L-7.5,-13 H7.5 L15,0 L7.5,13 H-7.5 Z" fill="${GOLD}" stroke="#8a6d10" stroke-width="1.5"/><path d="M0,0 V-12" stroke="${AINK}" stroke-width="3" stroke-linecap="round"/></g>
+      <text y="42" text-anchor="middle" font-size="10" font-weight="700" fill="${AINK}">bolt, marked line</text></g>
+    <text x="300" y="58" text-anchor="middle" font-size="10" font-weight="700" fill="${AINK}">turns</text>${count}
+    <g opacity="0">${fadeIn(.86,D)}<path d="M180,187 V196" stroke="${ORG}" stroke-width="2"/><path d="M175,187 H186 M175,196 H186" stroke="${ORG}" stroke-width="2"/>
+      <text x="190" y="194" font-size="12" font-weight="900" fill="${ORG}">1/2 in.</text></g>`,
+    "Animation: turn the marked lifting bolt eight turns until the leg is half an inch off the pad");
+}
+/* Step Two: go around the bin, 1–2 turns per leg, until every leg has 8 */
+function btAnimAround(){ const D=8, L=Math.max(3,Math.min(8,btLegs())), cx=110, cy=118, r=70;
+  const pts=Array.from({length:L},(_,i)=>{ const a=-Math.PI/2+i*2*Math.PI/L; return [cx+r*Math.cos(a),cy+r*Math.sin(a)]; });
+  const kt=[0,...pts.map((_,i)=>((i+1)/L).toFixed(3))].join(";");
+  return svgBox(`<text x="12" y="20" font-size="13" font-weight="800" fill="${AINK}">Go around: 1–2 turns per leg</text>
+    <circle cx="${cx}" cy="${cy}" r="${r-18}" fill="#e3e6ea" stroke="${STEEL2}" stroke-dasharray="4 4"/>
+    <text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="11" font-weight="700" fill="${AINK}">bin (top view)</text>
+    ${pts.map(([x,y],i)=>`<rect x="${x-11}" y="${y-11}" width="22" height="22" fill="${BLK}"/><text x="${x}" y="${y+4}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">${i+1}</text>`).join("")}
+    <circle r="17" fill="none" stroke="${ORG}" stroke-width="4"><animateTransform attributeName="transform" type="translate" dur="${D/4}s" repeatCount="indefinite" calcMode="discrete" keyTimes="${kt}" values="${[...pts,pts[0]].map(p=>p.join(" ")).join(";")}"/></circle>
+    <text x="250" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="${AINK}">each round</text>
+    <text x="250" y="110" text-anchor="middle" font-size="20" font-weight="900" fill="${ORG}">+2 turns</text>
+    ${[2,4,6,8].map((t,i)=>`<text x="250" y="150" text-anchor="middle" font-size="15" font-weight="800" fill="${AINK}" opacity="0">every leg: ${t}${showAt(i/4,i===3?.999:(i+1)/4,D)}</text>`).join("")}
+    <text x="250" y="178" text-anchor="middle" font-size="10.5" fill="${AINK}">Keep the bin level:</text><text x="250" y="192" text-anchor="middle" font-size="10.5" fill="${AINK}">never one leg all at once</text>`,
+    "Animation: go around the bin one or two turns per leg until every leg has eight turns");
+}
+/* Step Three: drill the pad through the bracket feet, set anchors, torque, retention clip over the bolt */
+function btAnimAnchor(){ const D=8, fx=[60,300];
+  const bit=(x,from,to)=>`<g opacity="0">${showAt(from,to,D)}<g><animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" keyTimes="0;${from};${(from+to)/2};${to};1" values="0 -40;0 -40;0 8;0 -40;0 -40"/>
+      <rect x="${x-2}" y="150" width="4" height="42" fill="#8f979e"/><rect x="${x-10}" y="118" width="20" height="34" rx="4" fill="#f2c200" stroke="#7a6100"/></g></g>`;
+  const anchor=(x,from)=>`<g opacity="0">${fadeIn(from,D)}<rect x="${x-3}" y="176" width="6" height="22" fill="#b0b6bc"/><path d="M${x-7},176 h14 v-6 h-14 z" fill="#8f979e"/></g>`;
+  return svgBox(`<rect x="0" y="196" width="360" height="34" fill="#d5d8dc"/>
+    <text x="12" y="20" font-size="13" font-weight="800" fill="${AINK}">Anchor: two diagonal anchors, 55 ft-lbs</text>
+    ${wLeg(146,26,187,68)}${aFrame(180,196,1.05)}
+    ${bit(fx[0]+36,.05,.3)}${bit(fx[1]-36,.35,.6)}${anchor(fx[0]+36,.3)}${anchor(fx[1]-36,.6)}
+    <text x="180" y="222" text-anchor="middle" font-size="11" font-weight="700" fill="${AINK}">holes 2 1/4 in. deep, diagonally opposite</text>
+    <text x="300" y="100" text-anchor="middle" font-size="13" font-weight="900" fill="${ORG}" opacity="0">torque 55 ft-lbs${fadeIn(.66,D)}</text>
+    <g opacity="0">${fadeIn(.78,D)}<g><animateTransform attributeName="transform" type="translate" dur="${D}s" repeatCount="indefinite" keyTimes="0;.78;.86;1" values="0 -24;0 -24;0 0;0 0"/>
+      <path d="M168,44 h26 v8 h-4 v-4 h-18 v14 h-4 z" fill="${GOLD}" stroke="#8a6d10"/></g>
+      <text x="240" y="62" font-size="11" font-weight="800" fill="${AINK}">retention clip</text></g>`,
+    "Animation: hammer drill two diagonal anchor holes through the bracket feet, set anchors, torque to 55 foot-pounds and drop the retention clip over the lifting bolt");
+}
+/* How to install the BinTrac load cell brackets on the bin legs (BinTrac installation manual + HerdStar's install video) */
 function binTracInstallCard(){
   const chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
-  const pic=HAVE_PARTS&&BST_PARTS["bintrac-mount"]?`<div style="max-width:220px;margin:0 auto 8px">${partPic("bintrac-mount")}</div>`:"";
-  return `<div class="card"><h3>BinTrac: install the legs</h3>${pic}
+  const ol=items=>`<ol style="margin:6px 0 8px;padding-left:20px;line-height:1.5">${items.map(t=>`<li>${t}</li>`).join("")}</ol>`;
+  const anim=(svg)=>`<div style="margin:8px 0">${svg}</div>`;
+  return `<div class="card"><h3>BinTrac: install the legs</h3>
     <div class="callout warn" style="margin:0 0 10px"><b>One leg at a time.</b> Unbolting more than one leg can let the bin tip.</div>
-    <h4 style="margin:6px 0 4px">On each leg</h4>
-    <ol style="margin:0 0 8px;padding-left:20px;line-height:1.5">
-      <li>Clear dirt, ice and debris so the bracket sits flat on the pad.</li>
-      <li>Remove the bolts holding the leg to its footpad. Loosen the anchor bolt but leave it in the footpad (remove the footpad if it blocks lifting).</li>
-      <li>Set the C-channel adapter's top bolt so the C-channel is about <b>3/4 in.</b> from the bracket.</li>
-      <li>Mark the C-channel holes on the leg and drill with a <b>1/2 in.</b> bit. Bolt through from the C-channel side with a washer and Nylock nut.</li>
-      <li>Set the bracket <b>3/8 in.</b> from the leg with the C-channel centered under the load cell. Torque the C-channel bolts to <b>33 ft-lbs</b>.</li>
-    </ol>
-    <h4 style="margin:10px 0 4px">Lift the bin</h4>
-    <ol style="margin:0 0 8px;padding-left:20px;line-height:1.5">
-      <li>Mark a line on top of each lifting bolt.</li>
-      <li>Go around the bin turning each lifting bolt <b>1–2 turns</b> at a time, until every leg has <b>8 turns</b>.</li>
-      <li>Check: <b>1/2 in. (±1/8)</b> under each leg and <b>1/4 in. (±1/8)</b> between the C-channel and the bracket. The bracket must not touch the leg.</li>
-    </ol>
-    <h4 style="margin:10px 0 4px">Anchor to the pad</h4>
-    <ol style="margin:0 0 8px;padding-left:20px;line-height:1.5">
-      <li>Drill two anchor holes <b>2 1/4 in.</b> deep, diagonally opposite (four anchors on 15K assemblies or larger).</li>
-      <li>Seat the anchors, torque the nuts to <b>55 ft-lbs</b>, and drop the retention clip over each bolt.</li>
-    </ol>
-    <h4 style="margin:10px 0 4px">SSB-100 and PS-17</h4>
+    <div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-bottom:6px">
+      <iframe src="https://www.youtube-nocookie.com/embed/${BT_VIDEO}?rel=0&playsinline=1" title="BinTrac bracket installation video" loading="lazy"
+        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">BinTrac Bracket Installation (HerdStar). <a href="https://www.youtube.com/watch?v=${BT_VIDEO}" target="_blank" rel="noopener">Open in YouTube ↗</a></p>
+    <details style="margin:0 0 10px"><summary style="font-weight:800;cursor:pointer">Tools needed (${BT_TOOLS.length})</summary>
+      <ul style="margin:6px 0 0;padding-left:20px;line-height:1.5">${BT_TOOLS.map(t=>`<li>${t}</li>`).join("")}</ul></details>
+
+    <h4 style="margin:14px 0 2px">Step One: set the bracket</h4>
+    ${anim(btAnimSet())}
+    ${ol(["Clear dirt, ice and debris so the bracket sits flat on the pad.",
+          "Remove the bolts holding the leg to its footpad. Loosen the anchor bolt but leave it in; remove the footpad if it blocks lifting.",
+          "Set the C-channel adapter's top bolt so the C-channel is about <b>3/4 in.</b> from the bracket.",
+          "Set the bracket <b>3/8 in.</b> from the leg with the C-channel centered under the load cell. Square it up with the angle square."])}
+    ${anim(btAnimDrill())}
+    ${ol(["Mark a line down the leg through the C-channel holes.",
+          "Drill a <b>1/4 in.</b> pilot hole at each mark, then open it up with the <b>1/2 in.</b> bit.",
+          "Bolt through from the C-channel side with the backing plate, washers and Nylock nuts. Torque to <b>33 ft-lbs</b>."])}
+
+    <h4 style="margin:14px 0 2px">Step Two: lift the bin</h4>
+    ${anim(btAnimLift())}
+    ${anim(btAnimAround())}
+    ${ol(["Mark a line on top of each lifting bolt so you can count turns.",
+          "Go around the bin, <b>1–2 turns</b> per leg at a time, until every leg has <b>8 turns</b>.",
+          "Check: <b>1/2 in. (±1/8)</b> under each leg and <b>1/4 in. (±1/8)</b> between the C-channel and the bracket. The bracket must not touch the leg."])}
+
+    <h4 style="margin:14px 0 2px">Step Three: anchor the bin</h4>
+    ${anim(btAnimAnchor())}
+    ${ol(["Hammer-drill two anchor holes <b>2 1/4 in.</b> deep through the bracket feet, diagonally opposite (four anchors on 15K assemblies or larger).",
+          "Seat the anchors and torque the nuts to <b>55 ft-lbs</b>.",
+          "Drop the retention clip over each lifting bolt."])}
+
+    <h4 style="margin:14px 0 4px">SSB-100 and PS-17</h4>
     <ul style="margin:0 0 8px;padding-left:20px;line-height:1.5">
       <li>One SSB-100 per bin, on the crossbar near the front, <b>"MOUNT THIS SIDE UP"</b> facing up.</li>
-      <li>Leave a drip loop on every load cell cable. Plug them in starting at the upper left.</li>
+      <li>Tie each load cell cable to its bracket and leave a drip loop. Plug them in starting at the upper left.</li>
       <li>Green/yellow ground wire to the bin through a mounting screw. Tighten the dome nuts.</li>
       <li>Several bins: start at the farthest SSB-100 and daisy-chain back to the BT260 (4-conductor, 20–22 AWG shielded).</li>
       <li>PS-17 indoors, upright on a wall, outlet within reach.</li>
