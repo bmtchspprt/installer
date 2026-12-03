@@ -1,4 +1,4 @@
-<!-- Version 50 — BST Installer App -->
+<!-- Version 51 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -259,6 +259,9 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .tiles.t4 .tile{min-height:96px;padding:8px 4px}
 .tile.pick{box-shadow:0 0 0 3px var(--ink) inset;border-color:var(--ink)}
 .protos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nudge{position:fixed;inset:0;z-index:90;background:#0006;display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.nudgebox{background:#fff;border-radius:16px;padding:16px;max-width:460px;width:100%;box-shadow:0 10px 30px #0005}
+.nudgebox p{margin:6px 0 12px;line-height:1.45}.nudgebox .btn{flex:1}
 .btrow{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 7px;font-size:12.5px;white-space:nowrap}
 .btrow.on{border-color:var(--orange,#f28c1b);background:#fff8ef}
 .btg{display:flex;align-items:center;gap:4px}.btl{font-weight:700}
@@ -426,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "50"
+  APP_VERSION: "51"
 };
 
 /* =========================================================
@@ -453,7 +456,8 @@ const PRODUCTS = [
   {sku:"ps17",        name:"PS-17", variant:"BinTrac", family:"ps17", group:"accessories", icon:"psu"},
   {sku:"chiyu_bf430", name:"Chiyu BF-430", variant:"Serial↔IP", family:"chiyu", group:"accessories", icon:"chiyu"},
   {sku:"rs485_usb",   name:"485→USB", variant:"Adapter", family:"usb", group:"accessories", icon:"usb"},
-  {sku:"c50",         name:"C50", variant:"", family:"c50", group:"accessories", icon:"c50"}
+  {sku:"c50l",        name:"C50-L", variant:"Connects directly to LTX", family:"c50", group:"accessories", icon:"c50"},
+  {sku:"c50r",        name:"C50-R", variant:"Connects directly to C-100", family:"c50", group:"accessories", icon:"c50"}
 ];
 const P = Object.fromEntries(PRODUCTS.map(p=>[p.sku,p]));
 Object.defineProperty(P.bintrac,"variant",{get:()=>`Bin (${btLegs()} load cells)`});   // shown everywhere the order is listed
@@ -548,6 +552,7 @@ function load(){ try{ const o=Object.assign(fresh(), JSON.parse(localStorage.get
     (o.sensors||[]).forEach(sn=>(sn.wires||[]).forEach(w=>{ if(w.purpose==="rs_a") w.color=o.mywire.rs_a; if(w.purpose==="rs_b") w.color=o.mywire.rs_b; }));
     o.mywireV2=true; }
   o.cables=o.cables||{}; Object.keys(STD_CABLES).forEach(k=>{ o.cables[k]=o.cables[k]||{}; Object.entries(STD_CABLES[k]).forEach(([r,c])=>{ if(!o.cables[k][r]) o.cables[k][r]=c; }); });
+  if(o.qty&&o.qty.c50){ const n=o.qty.c50; delete o.qty.c50; o.qty[(o.qty.c100&&!o.qty.ltx_cell&&!o.qty.ltx_eth)?"c50r":"c50l"]=n; }
   o.log=o.log||[]; return o; }catch(e){ return fresh(); } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 
@@ -883,6 +888,8 @@ function rConfirm(){
   if(!has("psdc") && S.sensors.some(z=>z.sku!=="bintrac")) warn.push("No PSDC power supply — you'll need your own 24 VDC supply.");
   if(has("bintrac") && q("bintrac_sum")!==q("bintrac")) warn.push(`Each BinTrac bin needs its own SSB-100 summing box: ${q("bintrac")} bin${q("bintrac")>1?"s":""}, ${q("bintrac_sum")} SSB-100.`);
   if(has("bintrac") && !has("bintrac_ind")) warn.push("BinTrac bins need a BT260 indicator.");
+  if(q("c50l") && !has("ltx")) warn.push("C50-L connects directly to an LTX, and there's no LTX on this order. Did you mean C50-R?");
+  if(q("c50r") && !has("c100")) warn.push("C50-R connects directly to a C-100, and there's no C-100 on this order. Did you mean C50-L?");
   if(has("bintrac_ind") && !has("ps17")) warn.push("The BT260 is powered by a PS-17 (12 VDC). None on the order.");
   if(nu.length>1) warn.push("Both LTX Cellular and LTX Ethernet are on the order.");
   return `
@@ -926,7 +933,8 @@ function binTracSetupCard(){
       <li><b>FULL</b>: the bin's capacity in pounds (e.g. a 9-ton bin = 18,000).</li>
       <li>Exit setup. With the bin <b>empty</b>, hold <b>▲</b> and <b>▼</b> together until it reads 0.</li>
     </ol>
-    <a class="linkbtn" href="${BINTRAC_MANUAL}" target="_blank" rel="noopener">Open the BinTrac installation manual <span>↗</span></a>
+    <a class="linkbtn" href="BT260-Quick-Setup.pdf" data-pdf="BT260-Quick-Setup.pdf" data-pdfname="BT260 quick setup" data-guide="bt260">Open BT260 quick setup guide <span>›</span></a>
+    <a class="linkbtn" href="${BINTRAC_MANUAL}" target="_blank" rel="noopener" style="margin-top:6px">Full BinTrac installation manual <span>↗</span></a>
     ${chk("bt_dip","Bin letter set on every SSB-100")}
     ${chk("bt_setup","BT260 set up (bins on, L.C. CAP and FULL entered)")}
   </div>`;
@@ -1198,22 +1206,22 @@ function connections(){
     if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
       wires:[Wr("pV","+V","p1","CN8 16-24V",cab("psdc","pwr"),"pwr"),Wr("mV","−V","p2","CN8 16-24V",cab("psdc","gnd"),"gnd")],
       note:"C-100 power: isolated 24 VDC or 16–24 VAC, 2 W minimum. All three CN8 terminals are required: land earth ground on ⏚ with 16 AWG or larger, as short as possible."});
-    if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
-      wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
-        .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
-      note:"C-50 CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX-485 (+ − SH).`:"")+" Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
-    else if(has("c50")) C.push({id:"c50",title:"C-50 to C-100 (EX-485)",from:"C-50",fromDev:"c50",to:"C-100",toDev:"c100",
-      wires:[Wr("ex+","+","ex+","CN6 EX-485 +",S.mywire.rs_a||"","rs_a"),Wr("ex-","–","ex-","CN6 EX-485 –",S.mywire.rs_b||"","rs_b")]
-        .concat(S.mywire.shld?[Wr("exsh","SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
-      note:"C-50 CN7 EX-485 + − SH to C-100 CN6 EX-485 + − SH."+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX-485 (+ − SH).`:"")+" Up to five C-50s. The C-100 must be at one end of the EX-485 network (its termination is always on), so the C-50 at the far end gets TERM IN. Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
-  } else if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
-      wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
-        .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
-      note:"C-50 CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD). Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
-  else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to the LTX on RS-485 1 (or to a C-100 on EX-485)."});
-  if(has("c50") && psdc && (has("c100")||ltx)) C.push({id:"ps_c50",title:"PSDC to C-50",from:"PSDC",fromDev:"psdc",to:"C-50",toDev:"c50",
+  }
+  // C50-L connects directly to the LTX (RS-485 1); C50-R connects directly to the C-100 (EX-485)
+  const C50N=" Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1.";
+  if(q("c50l")){ if(ltx) C.push({id:"c50",title:"C50-L to LTX (RS-485 1)",from:"C50-L",fromDev:"c50",to:"LTX-100",toDev:"ltx",
+      wires:[Wr("ex+","EX-485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX-485 −","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr("exsh","EX-485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
+      note:"C50-L CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50l")>1?` Daisy-chain the other ${q("c50l")-1} C50-L(s) from this one on EX-485 (+ − SH).`:"")+C50N});
+    else C.push({id:"c50",title:"C50-L",from:"C50-L",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"A C50-L connects directly to an LTX (RS-485 1), and there's no LTX on this order."}); }
+  if(q("c50r")){ if(has("c100")) C.push({id:"c50r",title:"C50-R to C-100 (EX-485)",from:"C50-R",fromDev:"c50r",to:"C-100",toDev:"c100",
+      wires:[Wr("ex+","EX-485 +","ex+","CN6 EX-485 +",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX-485 −","ex-","CN6 EX-485 −",S.mywire.rs_b||"","rs_b")]
+        .concat(S.mywire.shld?[Wr("exsh","EX-485 SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
+      note:"C50-R CN7 EX-485 + − SH to C-100 CN6 EX-485 + − SH."+(q("c50r")>1?` Daisy-chain the other ${q("c50r")-1} C50-R(s) from this one on EX-485 (+ − SH).`:"")+" Up to five on the network. The C-100 must be at one end (its termination is always on), so the C50-R at the far end gets TERM IN."+C50N});
+    else C.push({id:"c50r",title:"C50-R",from:"C50-R",fromDev:"c50r",to:"—",toDev:null,tbd:true,wires:[],note:"A C50-R connects directly to a C-100 (EX-485), and there's no C-100 on this order."}); }
+  [["c50","C50-L",q("c50l")&&ltx],["c50r","C50-R",q("c50r")&&has("c100")]].forEach(([dv,nm,on])=>{ if(on && psdc) C.push({id:"ps_"+dv,title:"PSDC to "+nm,from:"PSDC",fromDev:"psdc",to:nm,toDev:dv,
       wires:[Wr("pV","+V","pp","CN8 24VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","CN8 24VDC −",cab("psdc","gnd"),"gnd")],
-      note:"C-50 power (CN8, far right): isolated 24 VDC on + and −, 14 or 16 AWG. Land ⏚ on a quality earth with 16 AWG or larger, to the closest earth source."});
+      note:nm+" power (CN8, far right): isolated 24 VDC on + and −, 14 or 16 AWG. Land ⏚ on a quality earth with 16 AWG or larger, to the closest earth source."}); });
   [["chiyu_bf430","Chiyu BF-430"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
   // BinTrac: each bin's load cells → its own SSB-100 → BT260 BINS (bins chained) · PS-17 → BT260 · BT260 COM OUT → LTX BinTrac card
@@ -1271,14 +1279,15 @@ function connections(){
       } else notes.push("Add an LTX to see where this sensor lands.");
     } else if(p.family==="bintrac"){
       const bins=S.sensors.filter(z=>z.sku==="bintrac"), k=bins.indexOf(s), prev=bins[k-1];
-      const W4=(to,sfx,lbl)=>[Wr("com+","+COM",to==="bt"?"cin+":"com+"+sfx,lbl("+COM","COM IN +"),S.mywire.rs_a||"","rs_a"),Wr("com-","−COM",to==="bt"?"cin-":"com-"+sfx,lbl("−COM","COM IN −"),S.mywire.rs_b||"","rs_b"),
-                             Wr("v+","+12V",to==="bt"?"bins+":"v+"+sfx,lbl("+12V","BINS 12V OUT +"),S.mywire.pwr||"","pwr"),Wr("v-","−12V",to==="bt"?"bins-":"v-"+sfx,lbl("−12V","BINS 12V OUT −"),S.mywire.gnd||"","gnd")];
+      const W4=(to,sfx,lbl)=>[Wr("v+","RED +12V",to==="bt"?"bins+":"v+"+sfx,lbl("RED +12V","BINS +12V OUT"),"red","bt12p"),Wr("v-","BLACK −12V",to==="bt"?"bins-":"v-"+sfx,lbl("BLACK −12V","BINS −12V OUT"),"black","bt12m"),
+                             Wr("com+","GREEN +SIG",to==="bt"?"cin+":"com+"+sfx,lbl("GREEN +SIG","BINS +COM IN"),"green","btsp"),Wr("com-","WHITE −SIG",to==="bt"?"cin-":"com-"+sfx,lbl("WHITE −SIG","BINS −COM IN"),"white","btsm")];
+      notes.push("4-conductor 20–22 AWG shielded cable, joined to the SSB-100 leads with wire nuts: RED +12V, BLACK −12V, GREEN +SIG, WHITE −SIG. Do NOT connect the bare shield: cut it back and tape it.");
       notes.push(`Its ${btLegs()} load cells land on the bin's own SSB-100 (LC 1 to LC ${btLegs()}), on their factory cables.`);
       if(!bt){ c.tbd=true; notes.push("The SSB-100 connects to a BT260 indicator (BINS terminals)."); }
       else if(!prev){ c.to="BT260"; c.toDev="bt"; c.wires=W4("bt","",(a,b)=>b);
-        notes.push("SSB-100 to the BT260 BINS terminals: +COM −COM to COM IN + −, +12V −12V to BINS 12V OUT + −."); }
+        notes.push("At the BT260 BINS terminals: RED to +12V OUT, GREEN to +COM IN, WHITE to −COM IN, BLACK to −12V OUT."); }
       else { c.to=`SSB-100 · ${prev.vessel||"Bin "+k}`; c.toDev=prev.id; c.daisy=true; c.binChain=true; c.wires=W4("ssb","b",(a,b)=>a);
-        notes.push("Chained from the previous bin's SSB-100: same terminal to same terminal (+COM, −COM, +12V, −12V)."); }
+        notes.push("Daisy-chained from the previous bin's SSB-100, color to color. Start at the farthest SSB-100 and chain toward the BT260."); }
     }
     if(roles.some(r=>!colorOf(s,r))) notes.unshift("Pick this sensor's wire colors on the Identify wires step.");
     c.note=notes.join(" "); C.push(c);
@@ -1553,7 +1562,7 @@ const C50_DIP=["ON-OFF-OFF","OFF-ON-OFF","ON-ON-OFF","OFF-OFF-ON","ON-OFF-ON"];
 function dipSVG(code,x,y,s=1){ const on=code.split("-").map(v=>v==="ON");
   return `<g transform="translate(${x},${y}) scale(${s})"><rect width="${on.length*14+8}" height="34" rx="3" fill="#111"/><text x="4" y="9" font-size="7" fill="#fff">ON</text>
     ${on.map((v,i)=>`<rect x="${6+i*14}" y="11" width="8" height="15" fill="#fff"/><rect x="${6+i*14}" y="${v?11:18.5}" width="8" height="7.5" fill="#111"/><text x="${10+i*14}" y="32" text-anchor="middle" font-size="6.5" fill="#fff">${i+1}</text>`).join("")}</g>`; }
-function devC50(){
+function devC50(tag){
   const W=440, H=440, pos={}, ink="#14202e";
   let b=`<rect x="2" y="2" width="${W-4}" height="230" rx="10" fill="#eef0f2" stroke="#777" stroke-width="2"/>
     ${[[20,20],[W-20,20],[20,212],[W-20,212]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#555"/><path d="M${x-5},${y}h10M${x},${y-5}v10" stroke="#555"/>`).join("")}
@@ -1568,7 +1577,8 @@ function devC50(){
   // BinMaster label band
   b+=`<rect x="2" y="236" width="${W-4}" height="44" rx="6" fill="#0d0d0d"/>
     <text x="22" y="262" font-size="19" font-weight="900" font-style="italic" fill="#c8102e">BINMASTER</text>
-    <text x="150" y="263" font-size="11.5" font-style="italic" fill="#e6e6e6">SmartBob Expansion Console – Model C-50</text>`;
+    <text x="150" y="263" font-size="11.5" font-style="italic" fill="#e6e6e6">SmartBob Expansion Console – Model C-50</text>
+    ${tag?`<rect x="${W-100}" y="-28" width="98" height="24" rx="12" fill="#14202e"/><text x="${W-51}" y="-11" text-anchor="middle" font-size="13" font-weight="900" fill="#fff">${tag}</text>`:""}`;
   // lower compartment, opened
   b+=`<rect x="2" y="284" width="${W-4}" height="${H-286}" rx="10" fill="#f6f7f8" stroke="#777" stroke-width="2"/>
     <rect x="18" y="292" width="${W-36}" height="98" fill="#2f7d3a" stroke="#1b4d1e"/>
@@ -1652,11 +1662,14 @@ function devBinTrac(legs=4){
     b+=`<text x="${cx}" y="${by+42}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">LC ${i+1}</text>`; }
   b+=`<text x="${W/2}" y="${by+76}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">SSB-100</text>`;
   // terminals to the BT260 (and on to the next bin)
-  const SP=40, tx0=W/2-(3*SP+tw)/2, ty=H-58;     // spread out so each wire is easy to follow
-  ["com+","com-","v+","v-"].forEach((k,i)=>{ const tx=tx0+i*SP;
-    b+=`<rect x="${tx}" y="${ty}" width="${tw}" height="30" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${ty+3}" width="${tw-6}" height="9" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${ty+17}" width="${tw-8}" height="10" rx="1" fill="#2a2a2a"/>
-        <text transform="translate(${tx+tw/2+3},${ty-4}) rotate(-90)" font-size="8" font-weight="700" fill="#fff">${["+COM","−COM","+12V","−12V"][i]}</text>`;
-    pos[k]=[tx+tw/2-4,ty+30,1]; pos[k+"b"]=[tx+tw/2+4,ty+30,1]; });
+  const SP=44, tx0=W/2-(3*SP)/2, ty=H-60;     // the SSB-100's own leads, joined to the cable with wire nuts (manual Figure 7)
+  [["v+","#e53935","+12V"],["v-","#1b1b1b","−12V"],["com+","#2e9b45","+SIG"],["com-","#f4f4f4","−SIG"]].forEach(([k,c,l],i)=>{ const cx=tx0+i*SP;
+    b+=`<path d="M${cx},${ty-18} V${ty+8}" stroke="#0007" stroke-width="5.5"/><path d="M${cx},${ty-18} V${ty+8}" stroke="${c}" stroke-width="3.6"/>
+        <path d="M${cx-9},${ty+8} L${cx+9},${ty+8} L${cx+5},${ty+30} Q${cx},${ty+34} ${cx-5},${ty+30} Z" fill="#f28c1b" stroke="#8a4a00" stroke-width="1"/>
+        <path d="M${cx-7},${ty+14}h14M${cx-6},${ty+20}h12M${cx-5},${ty+26}h10" stroke="#c56a0e" stroke-width="1"/>
+        <text x="${cx}" y="${ty-22}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${l}</text>`;
+    pos[k]=[cx-3,ty+32,1]; pos[k+"b"]=[cx+3,ty+32,1]; });
+  b+=`<text x="${W/2}" y="${H-4}" text-anchor="middle" font-size="9" font-weight="700" fill="#14202e">wire nuts · shield cut back and taped</text>`;
   return {w:W,h:H,b,pos,nameAt:[16,16,"start"]};
 }
 /* SSB-100 Smart Summing Box: one 4-terminal block per load cell along the top, the BT260 connection along the bottom. */
@@ -1757,10 +1770,10 @@ function systemDevSVG(forReport=false){
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
   if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
-  const c100=has("c100"); if(c100) devs.c100=devC100(); if(has("c50")&&(c100||has("ltx"))) devs.c50=devC50();
+  const c100=has("c100"); if(c100) devs.c100=devC100(); if(q("c50l")&&has("ltx")) devs.c50=devC50("C50-L"); if(q("c50r")&&c100) devs.c50r=devC50("C50-R");
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
-  const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
+  const hubIds=[...(c100?["c100"]:[]),...(devs.c50r?["c50r"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
     hubW=hubIds.reduce((a,k,i)=>a+devs[k].w+(i?hubGap(k):0),0);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
   let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
@@ -1891,7 +1904,7 @@ function systemDevSVG(forReport=false){
   route(W1,band1); if(hub) route(W2,band2);
   if(psdc){ ["N","L"].forEach((k,i)=>{ const p=Pt("psdc",k); if(!p) return; const c=i?"black":"white";
     wg+=lead(p[0],p[1],p[0],p[1]+40,c)+dot(p[0],p[1],c); (keyMap[k]=keyMap[k]||new Set()).add(c); }); }
-  ["c50"].forEach(dv=>{ if(!devs[dv]) return; const p=Pt(dv,"earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
+  ["c50","c50r"].forEach(dv=>{ if(!devs[dv]) return; const p=Pt(dv,"earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
       `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } });
   if(devs.c100){ const p=Pt("c100","earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
       `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } }
@@ -1989,13 +2002,13 @@ function rBtWiring(){
 
 /* C-50: each expansion console needs its own address (S1) and the right termination (S2) */
 function c50SetupCard(){
-  const n=Math.min(5,q("c50")), chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
+  const tot=q("c50l")+q("c50r"), n=Math.min(5,tot), chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
   return `<div class="card"><div class="sensorhead">${icon("terminal")}<div class="grow"><b>C-50 expansion console${n>1?"s":""}</b></div></div>
     <p class="muted" style="margin:0 0 8px">Both switches are under the lower compartment cover.</p>
     <h4 style="margin:6px 0 4px">Address: DIP switch S1 (far left)</h4>
     <table class="t"><tbody>${Array.from({length:n},(_,i)=>`<tr><td><b>C-50 #${i+1}</b><br><span class="muted">Address ${i+1}: ${C50_DIP[i]}</span></td>
       <td style="width:90px"><svg viewBox="0 0 56 40" width="70">${dipSVG(C50_DIP[i],2,2,1.1)}</svg></td></tr>`).join("")}</tbody></table>
-    ${q("c50")>5?`<div class="callout warn" style="margin-top:8px">Up to five C-50s per network. This order has ${q("c50")}.</div>`:""}
+    ${tot>5?`<div class="callout warn" style="margin-top:8px">Up to five C-50s per network. This order has ${tot}.</div>`:""}
     <h4 style="margin:12px 0 4px">Termination: switch S2 (TERM, by EX-485)</h4>
     <p style="margin:0 0 6px"><b>IN</b> on the C-50 at the end of the network cable. <b>OUT</b> on every other one.</p>
     ${chk("c50_addr","Every C-50 has its own address (S1)")}
@@ -2986,9 +2999,27 @@ function bind(){
   const sb=W.querySelector("#scrollBtn"); if(sb) sb.onclick=()=>{S.mode="scroll";save();render();window.scrollTo({top:0});};
   document.querySelectorAll("#stepNav [data-go]").forEach(b=>b.onclick=()=>go(+b.dataset.go));
 }
+/* C50-L goes with an LTX, C50-R with a C-100. Picking the one that doesn't fit the order gets a gentle nudge. */
+function c50Nudge(k){
+  const hasLtx=has("ltx"), hasC100=has("c100");
+  let other=null, msg="";
+  if(k==="c50l" && hasC100 && !hasLtx){ other="c50r"; msg="This order has a C-100 and no LTX. A <b>C50-R</b> connects directly to the C-100."; }
+  else if(k==="c50l" && hasC100){ other="c50r"; msg="This order has a C-100. If this C-50 wires to the C-100, it should be a <b>C50-R</b>. Keep C50-L only if it wires to the LTX."; }
+  else if(k==="c50r" && !hasC100 && hasLtx){ other="c50l"; msg="There's no C-100 on this order. A <b>C50-L</b> connects directly to the LTX."; }
+  if(!other) return;
+  const old=document.getElementById("c50pop"); if(old) old.remove();
+  const d=document.createElement("div"); d.id="c50pop"; d.className="nudge"; d.setAttribute("role","alertdialog");
+  d.innerHTML=`<div class="nudgebox"><b>Check the C-50</b><p>${msg}</p><div class="row" style="gap:8px">
+    <button class="btn primary" id="c50sw">Change to ${P[other].name}</button><button class="btn ghost" id="c50keep">Keep ${P[k].name}</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector("#c50sw").onclick=()=>{ const n=q(k); delete S.qty[k]; S.qty[other]=(S.qty[other]||0)+n; d.remove(); track("c50_nudge",{switched:other}); syncSensors(); save(); render(); };
+  d.querySelector("#c50keep").onclick=()=>{ d.remove(); track("c50_nudge",{kept:k}); };
+}
 function setQty(k,v){
+  const before=q(k);
   S.qty[k]=Math.max(0,Math.min(99,v)); if(!S.qty[k]) delete S.qty[k];
   if(k==="bintrac"){ if(q("bintrac")) S.qty.bintrac_sum=q("bintrac"); else delete S.qty.bintrac_sum; }   // one SSB-100 per bin
+  if((k==="c50l"||k==="c50r") && q(k)>before && before===0) setTimeout(()=>c50Nudge(k),50);
   syncSensors(); save(); track("item_qty",{sku:k,qty:q(k)});
   render();
 }
