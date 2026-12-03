@@ -1,4 +1,4 @@
-<!-- Version 45 — BST Installer App -->
+<!-- Version 48 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -421,7 +421,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "45"
+  APP_VERSION: "48"
 };
 
 /* =========================================================
@@ -443,9 +443,9 @@ const PRODUCTS = [
   {sku:"c100",        name:"C-100", variant:"Display", family:"c100", group:"gateway", icon:"display"},
   {sku:"bintrac_ind", name:"BT260", variant:"Indicator", family:"bintrac_ind", group:"gateway", icon:"display", part:"bintrac-bt260-front"},
   {sku:"tc100",       name:"TC-100", variant:"Junction", family:"tc100", group:"accessories", icon:"terminal", part:"tc-100"},
-  {sku:"psdc",        name:"PSDC", variant:"24–30 VDC", family:"psdc", group:"accessories", icon:"psu", part:"psdc"},
+  {sku:"psdc",        name:"PSDC", variant:"BinMaster", family:"psdc", group:"accessories", icon:"psu", part:"psdc"},
   {sku:"bintrac_sum", name:"SSB-100", variant:"Summing box", family:"bintrac_sum", group:"accessories", icon:"terminal", part:"bintrac-summing"},
-  {sku:"ps17",        name:"PS-17", variant:"12 VDC", family:"ps17", group:"accessories", icon:"psu"},
+  {sku:"ps17",        name:"PS-17", variant:"BinTrac", family:"ps17", group:"accessories", icon:"psu"},
   {sku:"chiyu_bf430", name:"Chiyu BF-430", variant:"Serial↔IP", family:"chiyu", group:"accessories", icon:"chiyu"},
   {sku:"rs485_usb",   name:"485→USB", variant:"Adapter", family:"usb", group:"accessories", icon:"usb"},
   {sku:"c50",         name:"C50", variant:"", family:"c50", group:"accessories", icon:"c50"}
@@ -667,22 +667,36 @@ function famPic(f){ return (FAM_PART[f.fam] && partPic(FAM_PART[f.fam])) || icon
 /* =========================================================
    STEPS
    ========================================================= */
-const STEPS = [
+const STEPS_STD = [
   {id:"start",     title:"Start",               render:rStart},
   {id:"order",     title:"What's in the order", render:rOrder},
   {id:"confirm",   title:"Your order",          render:rConfirm},
-  {id:"benchprep", title:"Bench prep",          render:rBenchPrep},
   {id:"unbox",     title:"Unbox & name vessels",render:rUnbox},
   {id:"bench",     title:"Power & bench setup", render:rBench},
   {id:"configure", title:"Configure sensors",   render:rConfigure},
   {id:"install",   title:"Install on the bins", render:rInstall},
   {id:"done",      title:"Finish & report",     render:rDone}
 ];
+/* BinTrac only: no bench setup. Install the legs, then wire it (System Diagram), then the BT260 / SSB-100 settings. */
+const STEPS_BT = [
+  {id:"start",     title:"Start",                   render:rStart},
+  {id:"order",     title:"What's in the order",     render:rOrder},
+  {id:"confirm",   title:"Your order",              render:rConfirm},
+  {id:"unbox",     title:"Unbox & name bins",       render:rUnbox},
+  {id:"install",   title:"Install the legs",        render:rInstall},
+  {id:"wiring",    title:"Load cells & wiring",     render:rBtWiring},
+  {id:"configure", title:"BinTrac device settings", render:rConfigure},
+  {id:"done",      title:"Finish & report",         render:rDone}
+];
+const btOnly = () => S.sensors.length>0 && S.sensors.every(s=>P[s.sku].family==="bintrac");
+let STEPS = STEPS_STD;
+function syncSteps(){ STEPS = btOnly() ? STEPS_BT : STEPS_STD; if(S.step>STEPS.length-1) S.step=STEPS.length-1; }
 
 const W = document.getElementById("wizard");
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function go(i){
+  syncSteps();
   i=Math.max(0,Math.min(STEPS.length-1,i));
   if(i===S.step && W.innerHTML) return;
   if(i>S.step){ for(let k=S.step;k<i;k++) S.log.push({id:STEPS[k].id,title:STEPS[k].title,at:new Date().toISOString()}); }
@@ -694,6 +708,7 @@ function render(){
   document.getElementById("modeBtn").textContent = S.mode==="scroll" ? "Step-by-step" : "Guide view";
   const fabOn = S.mode==="scroll";
   document.getElementById("fab").classList.toggle("hidden", !fabOn);
+  syncSteps();
   if(S.mode==="scroll"){ renderGuide(); return; }
   const st=STEPS[S.step];
   W.innerHTML=`<div class="step">${st.render()}</div>`;
@@ -1172,22 +1187,22 @@ function connections(){
     if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
       wires:[Wr("pV","+V","p1","CN8 16-24V",cab("psdc","pwr"),"pwr"),Wr("mV","−V","p2","CN8 16-24V",cab("psdc","gnd"),"gnd")],
       note:"C-100 power: isolated 24 VDC or 16–24 VAC, 2 W minimum. All three CN8 terminals are required: land earth ground on ⏚ with 16 AWG or larger, as short as possible."});
-    if(has("c50") && psdc) C.push({id:"ps_c50",title:"PSDC to C-50",from:"PSDC",fromDev:"psdc",to:"C-50",toDev:"c50",
-      wires:[Wr("pV","+V","pp","24 VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","24 VDC –",cab("psdc","gnd"),"gnd")],
-      note:"C-50 power: 24 VDC on + and –, earth ground on ⏚."});
     if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
       wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
-      note:"C-50 EX485 + – SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX485 (+ – SH).`:"")});
+      note:"C-50 CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX-485 (+ − SH).`:"")+" Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
     else if(has("c50")) C.push({id:"c50",title:"C-50 to C-100 (EX-485)",from:"C-50",fromDev:"c50",to:"C-100",toDev:"c100",
       wires:[Wr("ex+","+","ex+","CN6 EX-485 +",S.mywire.rs_a||"","rs_a"),Wr("ex-","–","ex-","CN6 EX-485 –",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr("exsh","SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
-      note:"C-50 EX485 + – SH to C-100 CN6 EX-485 + – SH."+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX485 (+ – SH).`:"")+" Up to five C-50s, 4,000 ft max. The C-100 must be at one end of the EX-485 network (its termination is always on)."});
+      note:"C-50 CN7 EX-485 + − SH to C-100 CN6 EX-485 + − SH."+(q("c50")>1?` Daisy-chain the other ${q("c50")-1} C-50(s) from this one on EX-485 (+ − SH).`:"")+" Up to five C-50s. The C-100 must be at one end of the EX-485 network (its termination is always on), so the C-50 at the far end gets TERM IN. Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
   } else if(has("c50") && ltx) C.push({id:"c50",title:"C-50 to LTX (RS-485 1)",from:"C-50",fromDev:"c50",to:"LTX-100",toDev:"ltx",
       wires:[Wr("ex+","EX485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX485 –","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr("exsh","EX485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
-      note:"C-50 EX485 + – SH to LTX RS-485 1 (A+, B−, SHLD)."});
+      note:"C-50 CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD). Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1."});
   else if(has("c50")) C.push({id:"c50",title:"C50",from:"C50",fromDev:"c50",to:"—",toDev:null,tbd:true,wires:[],note:"The C-50 connects to the LTX on RS-485 1 (or to a C-100 on EX-485)."});
+  if(has("c50") && psdc && (has("c100")||ltx)) C.push({id:"ps_c50",title:"PSDC to C-50",from:"PSDC",fromDev:"psdc",to:"C-50",toDev:"c50",
+      wires:[Wr("pV","+V","pp","CN8 24VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","CN8 24VDC −",cab("psdc","gnd"),"gnd")],
+      note:"C-50 power (CN8, far right): isolated 24 VDC on + and −, 14 or 16 AWG. Land ⏚ on a quality earth with 16 AWG or larger, to the closest earth source."});
   [["chiyu_bf430","Chiyu BF-430"]]
     .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
   // BinTrac: each bin's load cells → its own SSB-100 → BT260 BINS (bins chained) · PS-17 → BT260 · BT260 COM OUT → LTX BinTrac card
@@ -1520,20 +1535,48 @@ function devC100(){
   return {w:W,h:H+20,b,pos};
 }
 /* C50 4 to 20 mA expansion box (BinMaster drawing): EX485 (+ – SH) and 24 VDC (⏚ – +). Wires leave from below. */
+/* C-50 SmartBob Expansion Console (BinMaster manual): upper compartment with I/O card slots 0–5 and ports 0–3,
+   the BinMaster label, and the lower compartment opened: S1 ADDRESS · S2 TERM · CN7 EX-485 (+ − SH) · RESET · CN8 24VDC (⏚ − +).
+   Wires leave the terminals downward. */
+const C50_DIP=["ON-OFF-OFF","OFF-ON-OFF","ON-ON-OFF","OFF-OFF-ON","ON-OFF-ON"];
+function dipSVG(code,x,y,s=1){ const on=code.split("-").map(v=>v==="ON");
+  return `<g transform="translate(${x},${y}) scale(${s})"><rect width="${on.length*14+8}" height="34" rx="3" fill="#111"/><text x="4" y="9" font-size="7" fill="#fff">ON</text>
+    ${on.map((v,i)=>`<rect x="${6+i*14}" y="11" width="8" height="15" fill="#fff"/><rect x="${6+i*14}" y="${v?11:18.5}" width="8" height="7.5" fill="#111"/><text x="${10+i*14}" y="32" text-anchor="middle" font-size="6.5" fill="#fff">${i+1}</text>`).join("")}</g>`; }
 function devC50(){
-  const W=330, H=200, pos={};
-  const blk=(x0,lbl,keys,marks)=>{ let b=`<text x="${x0+36}" y="104" text-anchor="middle" font-size="15" font-weight="900" fill="#14202e">${lbl}</text>
-      <rect x="${x0}" y="118" width="72" height="34" fill="#fff" stroke="#14202e" stroke-width="1.8"/>`;
-    keys.forEach((k,i)=>{ const cx=x0+12+i*24;
-      b+=`<text x="${cx}" y="114" text-anchor="middle" font-size="12" font-weight="900" fill="#14202e">${marks[i]}</text>
-          <circle cx="${cx}" cy="135" r="8.5" fill="#fff" stroke="#14202e" stroke-width="1.6"/><path d="M${cx-5.5},135h11" stroke="#14202e" stroke-width="1.6"/>`;
-      pos[k]=[cx,152,1]; });
-    return b; };
-  let b=`<rect x="2" y="2" width="${W-4}" height="${H-4}" fill="#fff" stroke="#14202e" stroke-width="3"/>
-    <text x="${W/2}" y="36" text-anchor="middle" font-size="21" fill="#14202e">C50 - 4 to 20 mA</text>
-    <text x="${W/2}" y="62" text-anchor="middle" font-size="21" fill="#14202e">EXPANSION BOX</text>`;
-  b+=blk(40,"EX485",["ex+","ex-","exsh"],["+","–","SH"]);
-  b+=blk(214,"24 VDC",["earth","pm","pp"],["⏚","–","+"]);
+  const W=440, H=440, pos={}, ink="#14202e";
+  let b=`<rect x="2" y="2" width="${W-4}" height="230" rx="10" fill="#eef0f2" stroke="#777" stroke-width="2"/>
+    ${[[20,20],[W-20,20],[20,212],[W-20,212]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#fff" stroke="#555"/><path d="M${x-5},${y}h10M${x},${y-5}v10" stroke="#555"/>`).join("")}
+    <rect x="44" y="14" width="${W-88}" height="206" fill="#fff" stroke="#999"/>`;
+  // slots 0–5 (two I/O cards fitted, the rest blank) and the port panel
+  for(let k=0;k<6;k++){ const sx=48+k*40;
+    b+=`<rect x="${sx}" y="18" width="36" height="198" rx="2" fill="${k<2?"#fff":"#f4f5f6"}" stroke="#bbb"/>`;
+    if(k<2){ b+=`<line x1="${sx+18}" y1="18" x2="${sx+18}" y2="216" stroke="#2e8b3a" stroke-width="3"/>`;
+      for(let r=0;r<4;r++) b+=`<rect x="${sx+6}" y="${30+r*46}" width="24" height="34" rx="2" fill="#1b1d20"/>${[0,1,2,3].map(t=>`<rect x="${sx+20}" y="${33+r*46+t*7.5}" width="7" height="5" fill="#555"/>`).join("")}`; } }
+  b+=`<rect x="292" y="18" width="${W-340}" height="198" fill="#0d0d0d"/><path d="M296,24 H${W-54} V210 H296" fill="none" stroke="#c8102e" stroke-width="1.5"/>
+    ${[0,1,2,3].map(p=>`<rect x="300" y="${30+p*46}" width="44" height="34" rx="4" fill="#d7d9dc"/><text x="322" y="${43+p*46}" text-anchor="middle" font-size="8" fill="${ink}">Port</text><text x="322" y="${59+p*46}" text-anchor="middle" font-size="15" fill="${ink}">${p}</text>`).join("")}`;
+  // BinMaster label band
+  b+=`<rect x="2" y="236" width="${W-4}" height="44" rx="6" fill="#0d0d0d"/>
+    <text x="22" y="262" font-size="19" font-weight="900" font-style="italic" fill="#c8102e">BINMASTER</text>
+    <text x="150" y="263" font-size="11.5" font-style="italic" fill="#e6e6e6">SmartBob Expansion Console – Model C-50</text>`;
+  // lower compartment, opened
+  b+=`<rect x="2" y="284" width="${W-4}" height="${H-286}" rx="10" fill="#f6f7f8" stroke="#777" stroke-width="2"/>
+    <rect x="18" y="292" width="${W-36}" height="98" fill="#2f7d3a" stroke="#1b4d1e"/>
+    <rect x="28" y="300" width="34" height="24" fill="#111"/>${dipSVG("ON-OFF-OFF",28,300,0.72)}
+    <text x="45" y="338" text-anchor="middle" font-size="8.5" fill="#fff">ADDRESS</text><text x="45" y="348" text-anchor="middle" font-size="7" fill="#d8f0d8">S1</text>
+    <rect x="82" y="300" width="12" height="30" fill="#111"/>${[0,1,2].map(t=>`<circle cx="88" cy="${306+t*9}" r="2.5" fill="#ccc"/>`).join("")}
+    <text x="100" y="306" font-size="7" fill="#fff">IN</text><text x="100" y="316" font-size="7" fill="#fff">TERM</text><text x="100" y="326" font-size="7" fill="#fff">OUT</text>
+    <text x="88" y="344" text-anchor="middle" font-size="7" fill="#d8f0d8">S2</text>
+    <rect x="248" y="300" width="22" height="22" fill="#fff" stroke="#333"/><rect x="276" y="300" width="22" height="22" fill="#fff" stroke="#333"/>
+    <text x="273" y="336" text-anchor="middle" font-size="8.5" fill="#fff">RESET</text>`;
+  const blk=(x0,keys,marks,cap,cn)=>{ let t=`<rect x="${x0}" y="350" width="${keys.length*24+8}" height="30" fill="#fff" stroke="${ink}" stroke-width="1.5"/>
+      <text x="${x0+keys.length*12+4}" y="344" text-anchor="middle" font-size="8" fill="#d8f0d8">${cn}</text>`;
+    keys.forEach((k,i)=>{ const cx=x0+16+i*24;
+      t+=`<circle cx="${cx}" cy="365" r="8" fill="#fff" stroke="${ink}" stroke-width="1.5"/><circle cx="${cx}" cy="365" r="3" fill="${ink}"/>
+          <text x="${cx}" y="398" text-anchor="middle" font-size="12" font-weight="900" fill="${ink}">${marks[i]}</text>`;
+      pos[k]=[cx,380,1]; });
+    return t+`<text x="${x0+keys.length*12+4}" y="414" text-anchor="middle" font-size="10" font-weight="800" fill="${ink}">${cap}</text>`; };
+  b+=blk(130,["ex+","ex-","exsh"],["+","−","SH"],"EX-485","CN7");
+  b+=blk(330,["earth","pm","pp"],["⏚","−","+"],"24VDC","CN8");
   return {w:W,h:H,b,pos};
 }
 /* SmartBob terminal compartment (BinMaster drawing), used when SmartBobs run on a C-100's SB-485 network.
@@ -1588,9 +1631,10 @@ function devBinTrac(legs=4){
       <rect x="${x0-10}" y="${by-8}" width="${legs*(bw+gapB)-gapB+20}" height="${H-by-26}" rx="4" fill="#2e7d32" stroke="#1b4d1e"/>`;
   for(let i=0;i<legs;i++){ const bx=x0+i*(bw+gapB), cx=bx+bw/2;
     // load cell (leg) and its factory cable into its channel
-    b+=`<path d="M${cx-16},58 L${cx},12 L${cx+16},58 Z" fill="#e8ebef" stroke="#14202e" stroke-width="2.4" stroke-linejoin="round"/>
-        <rect x="${cx-8}" y="30" width="16" height="16" rx="2" fill="#5b9bd5" stroke="#14202e"/>
-        <text x="${cx}" y="74" text-anchor="middle" font-size="10" font-weight="700" fill="#14202e">Leg ${i+1}</text>
+    b+=`<rect x="${cx-16}" y="0" width="13" height="64" fill="#c3cad1" stroke="#9aa4ad"/><rect x="${cx-13}" y="0" width="7" height="64" fill="#b4bcc4"/>
+        ${aFrame(cx+6,66,0.36)}
+        <rect x="${cx}" y="40" width="12" height="11" rx="1.5" fill="#6b7280" stroke="#111" stroke-width=".8"/><rect x="${cx+1}" y="52" width="10" height="9" fill="#2a2d31"/>
+        <text x="${cx}" y="78" text-anchor="middle" font-size="10" font-weight="700" fill="#14202e">Leg ${i+1}</text>
         <path d="M${cx},80 V${by}" stroke="#1f2327" stroke-width="7" stroke-linecap="round"/><path d="M${cx},80 V${by}" stroke="#3b4147" stroke-width="5"/>`;
     for(let k=0;k<4;k++){ const tx=bx+k*tw;
       b+=`<rect x="${tx}" y="${by}" width="${tw}" height="28" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${by+3}" width="${tw-6}" height="8" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${by+16}" width="${tw-8}" height="9" rx="1" fill="#2a2a2a"/>`; }
@@ -1702,7 +1746,7 @@ function systemDevSVG(forReport=false){
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
   if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
-  const c100=has("c100"); if(c100) devs.c100=devC100(); if(c100&&has("c50")) devs.c50=devC50();
+  const c100=has("c100"); if(c100) devs.c100=devC100(); if(has("c50")&&(c100||has("ltx"))) devs.c50=devC50();
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
   const hubIds=[...(c100?["c100"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
@@ -1905,6 +1949,38 @@ function rBench(){
 `;
 }
 
+/* ---------- Step: BinTrac load cells & wiring (System Diagram) ---------- */
+function rBtWiring(){
+  const chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
+  return `
+  <h2>Load cells & wiring</h2>
+  <p class="sub">Each leg's load cell plugs into its bin's SSB-100. The SSB-100s chain back to the BT260, powered by the PS-17.</p>
+  <div class="card"><h3>System Diagram <span class="muted" style="font-weight:400">(updated with bin names)</span></h3>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">Swipe sideways to see it all, pinch to zoom.</p>
+    <div class="diagram sysd">${systemDevSVG()}</div></div>
+  <div class="card"><h3>Check</h3>
+    ${chk("pw_off","PS-17 unplugged while you wire.")}
+    ${chk("w_lc","Every load cell plugged into its SSB-100 (LC 1, LC 2…), drip loop on each cable.")}
+    ${chk("w_chain","SSB-100s chained back to the BT260 BINS terminals, PS-17 on 12V IN.")}
+  </div>`;
+}
+
+/* C-50: each expansion console needs its own address (S1) and the right termination (S2) */
+function c50SetupCard(){
+  const n=Math.min(5,q("c50")), chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
+  return `<div class="card"><div class="sensorhead">${icon("terminal")}<div class="grow"><b>C-50 expansion console${n>1?"s":""}</b></div></div>
+    <p class="muted" style="margin:0 0 8px">Both switches are under the lower compartment cover.</p>
+    <h4 style="margin:6px 0 4px">Address: DIP switch S1 (far left)</h4>
+    <table class="t"><tbody>${Array.from({length:n},(_,i)=>`<tr><td><b>C-50 #${i+1}</b><br><span class="muted">Address ${i+1}: ${C50_DIP[i]}</span></td>
+      <td style="width:90px"><svg viewBox="0 0 56 40" width="70">${dipSVG(C50_DIP[i],2,2,1.1)}</svg></td></tr>`).join("")}</tbody></table>
+    ${q("c50")>5?`<div class="callout warn" style="margin-top:8px">Up to five C-50s per network. This order has ${q("c50")}.</div>`:""}
+    <h4 style="margin:12px 0 4px">Termination: switch S2 (TERM, by EX-485)</h4>
+    <p style="margin:0 0 6px"><b>IN</b> on the C-50 at the end of the network cable. <b>OUT</b> on every other one.</p>
+    ${chk("c50_addr","Every C-50 has its own address (S1)")}
+    ${chk("c50_term","TERM set: IN at the end of the cable, OUT elsewhere")}
+  </div>`;
+}
+
 /* ---------- Step: configure sensors ---------- */
 const SETUP_PAGES=[{file:"bluetooth.html",name:"Bluetooth app setup"},{file:"bindisc.html",name:"BinDisc setup"}];
 let foundPages=null;
@@ -1917,8 +1993,8 @@ function rConfigure(){
   const chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
   const fams=SENSOR_FAMILIES.filter(f=>f!=="bintrac"&&has(f)), bt=has("bintrac"), radar=radarSensors().length>0;
   return `
-  <h2>${radar?"Configure sensors":"Set up the BinTrac"}</h2>
-  <p class="sub">${radar?"Still on the bench: power up, set up each sensor, and check that it reads.":"Still on the bench: set the bin letters and set up the BT260."}</p>
+  <h2>${radar?"Configure sensors":"BinTrac device settings"}</h2>
+  <p class="sub">${radar?"Still on the bench: power up, set up each sensor, and check that it reads.":"Set each SSB-100's bin letter, then set up the BT260."}</p>
   ${(foundPages||[]).length?`<div class="card"><h3>Setup tools</h3>${foundPages.map(p=>`<button class="linkbtn" style="width:100%" data-openpage="${p.file}" data-name="${esc(p.name)}">Open ${esc(p.name)} <span>›</span></button>`).join("")}</div>`:""}
   ${fams.map(f=>{ const url=CONFIG.SETUP_LINKS[f], mine=S.sensors.filter(s=>P[s.sku].family===f);
     return `<div class="card"><div class="sensorhead">${famPic(SENSOR_ROW.find(r=>r.fam===f)||{icon:"radar"})}<div class="grow"><b>${NAMES[f]}</b></div></div>
@@ -1929,6 +2005,7 @@ function rConfigure(){
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || (bt?"":`<div class="callout warn">No sensors on this order.</div>`)}
   ${bt?binTracSetupCard():""}
+  ${has("c50")?c50SetupCard():""}
   ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div></div>
     <button class="linkbtn" style="width:100%" data-opensetup="c100">Open C-100 setup guide <span>›</span></button>
     <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
@@ -2013,7 +2090,7 @@ function setupFormCard(){
 
 /* ---------- Step: install on the bins ---------- */
 function rInstall(){
-  if(!radarSensors().length && has("bintrac")) return `<h2>Install on the bins</h2><p class="sub">Load cell brackets go under the bin legs, one leg at a time.</p>`
+  if(!radarSensors().length && has("bintrac")) return `<h2>Install the legs</h2><p class="sub">A load cell bracket goes on every bin leg, one leg at a time.</p>`
     +binTracInstallCard()+problemsCard()+`
   <div class="card"><h3>Want a step-by-step illustration?</h3>
     <p class="muted" style="margin:0 0 10px">Every product on one drawing, with each wire connected and labelled.</p>
