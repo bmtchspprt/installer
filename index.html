@@ -1,4 +1,4 @@
-<!-- Version 49 — BST Installer App -->
+<!-- Version 50 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -120,6 +120,11 @@ input[type=text]:focus,input[type=email]:focus,select:focus{outline:2px solid va
 .diagram{width:100%;overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:var(--r)}
 .diagram svg{display:block;min-width:720px;width:100%;height:auto}
 .diagram.sysd svg{min-width:0}
+.zbar{display:flex;align-items:center;gap:6px;margin:0 0 6px}
+.zb{min-width:40px;height:34px;border-radius:9px;border:1.5px solid var(--line);background:#fff;font-size:18px;font-weight:800;color:inherit;padding:0 10px}
+.zb.zfit{font-size:13px}.zpct{font-size:12px;color:var(--muted,#6b7a8c);margin-left:4px}
+.zscroll{overflow:auto;-webkit-overflow-scrolling:touch;max-height:75vh;touch-action:pan-x pan-y}
+.zin{width:100%}.zin svg{width:100%!important;height:auto;display:block}
 .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:13px;margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .legend i{width:22px;height:6px;border-radius:3px;display:inline-block;border:1px solid #0002}
@@ -421,7 +426,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "49"
+  APP_VERSION: "50"
 };
 
 /* =========================================================
@@ -1774,13 +1779,24 @@ function systemDevSVG(forReport=false){
   const hub=hubIds.length>0;
   C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || (c.daisy && !c.binChain))) ? W2 : W1).push({c,ws}); });
   const band1=y+86; y=band1+W1.length*LANE+70;
+  if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
   if(hub){ if(typeof hubPlaced!=="undefined"&&hubPlaced) hubIds.forEach(k=>place[k][1]=y);
-    else { let hx=(Wd-hubW)/2-(psdc&&!c100?70:0); hubIds.forEach((k,i)=>{ if(i) hx+=hubGap(k); place[k]=[hx,y]; hx+=devs[k].w; }); }
+    else {
+      // cables from the sensors that run on past the hub row (e.g. straight to the LTX) must not cross a device
+      const sensIds=new Set(sens.map(z=>z.id)), drops=[];
+      W1.forEach(e=>{ const t=e.c.toDev; if(!t||hubIds.includes(t)||sensIds.has(t)||!place[t]) return;
+        const xs=e.ws.map(w=>devs[t].pos[w.tk]).filter(Boolean).map(p=>place[t][0]+p[0]); if(xs.length) drops.push([Math.min(...xs)-40,Math.max(...xs)+40]); });
+      const clear=x0=>!drops.some(([a,b])=>x0<b && x0+hubW>a);
+      let hx=(Wd-hubW)/2-(psdc&&!c100?70:0);
+      if(!clear(hx)){ let best=null;
+        for(let x0=10;x0+hubW<=Wd-10;x0+=10) if(clear(x0) && (best===null||Math.abs(x0-hx)<Math.abs(best-hx))) best=x0;
+        if(best===null){ best=Math.max(...drops.map(d=>d[1]))+20; Wd=Math.max(Wd,best+hubW+20); }
+        hx=best; }
+      hubIds.forEach((k,i)=>{ if(i) hx+=hubGap(k); place[k]=[hx,y]; hx+=devs[k].w; }); }
     y+=Math.max(...hubIds.map(k=>devs[k].h)); }
   const band2=y+86; if(hub){ y=band2+W2.length*LANE+70; }
   // PSDC sits in its own row, over a stretch of the LTX that no wire drops into
   const P2={};
-  if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
   const pRow=[...(psdc?["psdc"]:[]),...(devs.ps17?["ps17"]:[])];
   if(pRow.length){ const used=[];
     if(ltx) C.forEach(c=>c.wires.forEach(w=>{ if(c.toDev==="ltx"&&devs.ltx.pos[w.tk]) used.push(place.ltx[0]+devs.ltx.pos[w.tk][0]); }));
@@ -1904,7 +1920,7 @@ function systemDevSVG(forReport=false){
     }
   }
   Object.keys(devs).forEach(id=>{ if(devs[id].over){ const [ox,oy]=place[id]; tg+=`<g transform="translate(${ox},${oy})">${devs[id].over}</g>`; } });
-  const style = forReport ? 'style="width:100%;height:auto"' : `style="width:${Math.round(Wd*0.62)}px;min-width:0;max-width:none;height:auto"`;
+  const style = 'style="width:100%;height:auto;display:block"';
   return `<svg viewBox="0 0 ${Wd} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" ${style}>${g}${wg}${sg}${tg}</svg>`;
 }
 function devTerms(){
@@ -1949,8 +1965,8 @@ function rBench(){
   <div class="callout"><b>Bench it first.</b> Lay every part out on a bench, wire it with short leads, and get every sensor reading <b>before</b> anything goes up on the bin.</div>
   <div class="card"><h3>Safety</h3>${chk("pw_off","AC power is OFF and locked out while you wire.")}</div>
   <div class="card"><h3>System Diagram <span class="muted" style="font-weight:400">(updated with vessel info)</span></h3>
-    <p class="muted" style="margin:0 0 6px;font-size:13px">Swipe sideways to see it all, pinch to zoom.</p>
-    ${S.sensors.length||has("ltx")?`<div class="diagram sysd">${systemDevSVG()}</div>`:`<div class="callout warn">Add items on the order step to see the diagram.</div>`}
+    <p class="muted" style="margin:0 0 6px;font-size:13px">The whole diagram fits the screen. Pinch or tap + to zoom in, then scroll.</p>
+    ${S.sensors.length||has("ltx")?`${sysdBox(systemDevSVG())}`:`<div class="callout warn">Add items on the order step to see the diagram.</div>`}
   </div>
 `;
 }
@@ -1962,8 +1978,8 @@ function rBtWiring(){
   <h2>Load cells & wiring</h2>
   <p class="sub">Each leg's load cell plugs into its bin's SSB-100. The SSB-100s chain back to the BT260, powered by the PS-17.</p>
   <div class="card"><h3>System Diagram <span class="muted" style="font-weight:400">(updated with bin names)</span></h3>
-    <p class="muted" style="margin:0 0 6px;font-size:13px">Swipe sideways to see it all, pinch to zoom.</p>
-    <div class="diagram sysd">${systemDevSVG()}</div></div>
+    <p class="muted" style="margin:0 0 6px;font-size:13px">The whole diagram fits the screen. Pinch or tap + to zoom in, then scroll.</p>
+    ${sysdBox(systemDevSVG())}</div>
   <div class="card"><h3>Check</h3>
     ${chk("pw_off","PS-17 unplugged while you wire.")}
     ${chk("w_lc","Every load cell plugged into its SSB-100 (LC 1, LC 2…), drip loop on each cable.")}
@@ -2252,8 +2268,8 @@ function openWalk(){
   document.getElementById("walkTitle").textContent="Whole install"; document.getElementById("walkCount").textContent="";
   const ids=[...new Set(C.flatMap(c=>c.wires.map(wireId)))];
   box.innerHTML=`<div style="max-width:560px;margin:0 auto;padding:14px">
-    <p class="muted" style="margin:0 0 8px">Every product and wire for this install. Swipe sideways to see it all, pinch to zoom.</p>
-    <div class="card diagram sysd" style="padding:6px">${systemDevSVG()}</div>
+    <p class="muted" style="margin:0 0 8px">Every product and wire for this install. The whole diagram fits the screen. Pinch or tap + to zoom in, then scroll.</p>
+    <div class="card" style="padding:8px">${sysdBox(systemDevSVG())}</div>
     <div class="card"><b>Mounting</b><ul style="margin:6px 0 0;padding-left:20px"><li>1/3 to 1/2 of the way from the sidewall to the center</li><li>Away from fill streams</li><li>Clear of ladders, braces and other structures</li></ul></div>
     <button class="btn primary" style="width:100%;margin:6px 0 24px" id="walkDone">Done — everything is installed</button></div>`;
   box.style.scrollSnapType="none";
@@ -2485,6 +2501,33 @@ async function openReport(){
 }
 /* Every email: "BinMaster - Company - Location" */
 const mailSubject = what => ["BinMaster", S.job.customer||"Company", S.job.site||"Location"].join(" - ")+(what?` - ${what}`:"");
+/* ---------- System Diagram viewer: whole diagram fits the screen; zoom with − / + or pinch, then scroll ---------- */
+function sysdBox(svg){
+  return `<div class="zbox"><div class="zbar"><button type="button" class="zb" data-zoom="-1" aria-label="Zoom out">−</button>
+      <button type="button" class="zb zfit" data-zoom="0" aria-label="Fit to screen">Fit</button>
+      <button type="button" class="zb" data-zoom="1" aria-label="Zoom in">+</button><span class="zpct">100%</span></div>
+    <div class="diagram sysd zscroll"><div class="zin">${svg}</div></div></div>`;
+}
+function setZoom(box,z,cx,cy){
+  const sc=box.querySelector(".zscroll"), zin=box.querySelector(".zin"); z=Math.max(1,Math.min(5,z));
+  const old=box._z||1, r=sc.getBoundingClientRect(); cx=cx??r.width/2; cy=cy??r.height/2;
+  const fx=(sc.scrollLeft+cx)/old, fy=(sc.scrollTop+cy)/old;
+  box._z=z; zin.style.width=(z*100)+"%"; box.querySelector(".zpct").textContent=Math.round(z*100)+"%";
+  sc.scrollLeft=fx*z-cx; sc.scrollTop=fy*z-cy;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-zoom]"); if(!b) return; const box=b.closest(".zbox"), d=+b.dataset.zoom;
+  setZoom(box, d===0?1:(box._z||1)*(d>0?1.5:1/1.5)); });
+// pinch inside the diagram zooms the diagram, not the page
+let pinch=null;
+document.addEventListener("touchstart",e=>{ const sc=e.target.closest&&e.target.closest(".zscroll"); if(!sc||e.touches.length!==2) return;
+  const [a,b]=e.touches, r=sc.getBoundingClientRect(); pinch={box:sc.closest(".zbox"),d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),z:sc.closest(".zbox")._z||1,
+    cx:(a.clientX+b.clientX)/2-r.left, cy:(a.clientY+b.clientY)/2-r.top}; },{passive:true});
+document.addEventListener("touchmove",e=>{ if(!pinch||e.touches.length!==2) return; e.preventDefault();
+  const [a,b]=e.touches; setZoom(pinch.box, pinch.z*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.d, pinch.cx, pinch.cy); },{passive:false});
+document.addEventListener("touchend",()=>{ pinch=null; });
+document.addEventListener("dblclick",e=>{ const sc=e.target.closest&&e.target.closest(".zscroll"); if(!sc) return; const box=sc.closest(".zbox"), r=sc.getBoundingClientRect();
+  setZoom(box,(box._z||1)>1.2?1:2.5,e.clientX-r.left,e.clientY-r.top); });
+
 /* ---------- System overview sheet, letter-size PDF, email ---------- */
 function landingTables(){
   return deviceLandings().map(([name,rows])=>`<h4 style="margin:14px 0 4px">${esc(name)}</h4><table class="t"><thead><tr><th>Terminal</th><th>Wire</th><th>Goes to</th></tr></thead><tbody>
@@ -2493,7 +2536,7 @@ function landingTables(){
 function openOverview(){
   document.getElementById("ovBody").innerHTML=`
     <div class="card"><b>${esc(S.job.customer||"")}</b> ${S.job.site?"· "+esc(S.job.site):""}<div class="muted" style="font-size:13px">${PRODUCTS.filter(p=>q(p.sku)).map(p=>`${q(p.sku)}× ${p.name} ${p.variant}`).join(" · ")}</div></div>
-    <div class="card diagram sysd" style="padding:6px">${systemDevSVG()}</div>
+    <div class="card" style="padding:8px">${sysdBox(systemDevSVG())}</div>
     ${problemsCard()}`;
   document.getElementById("ovsheet").classList.remove("hidden"); document.body.style.overflow="hidden";
   prepOverviewPDF();
