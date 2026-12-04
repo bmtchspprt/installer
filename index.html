@@ -1,4 +1,4 @@
-<!-- Version 51 — BST Installer App -->
+<!-- Version 54 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "51"
+  APP_VERSION: "54"
 };
 
 /* =========================================================
@@ -454,7 +454,7 @@ const PRODUCTS = [
   {sku:"psdc",        name:"PSDC", variant:"BinMaster", family:"psdc", group:"accessories", icon:"psu", part:"psdc"},
   {sku:"bintrac_sum", name:"SSB-100", variant:"BinTrac", family:"bintrac_sum", group:"accessories", icon:"terminal", part:"bintrac-summing"},
   {sku:"ps17",        name:"PS-17", variant:"BinTrac", family:"ps17", group:"accessories", icon:"psu"},
-  {sku:"chiyu_bf430", name:"Chiyu BF-430", variant:"Serial↔IP", family:"chiyu", group:"accessories", icon:"chiyu"},
+  {sku:"chiyu_bf430", name:"Chiyu BF-430", variant:"RS-485 to Ethernet", family:"chiyu", group:"accessories", icon:"chiyu", part:"chiyu-bf430"},
   {sku:"rs485_usb",   name:"485→USB", variant:"Adapter", family:"usb", group:"accessories", icon:"usb"},
   {sku:"c50l",        name:"C50-L", variant:"Connects directly to LTX", family:"c50", group:"accessories", icon:"c50"},
   {sku:"c50r",        name:"C50-R", variant:"Connects directly to C-100", family:"c50", group:"accessories", icon:"c50"}
@@ -1189,18 +1189,21 @@ function connections(){
   if(psdc) C.push({id:"ac",title:"AC power to PSDC",from:"AC supply",fromDev:"ac",to:"PSDC",toDev:"psdc",
     wires:[Wr("L","Line (hot)","L","L","black","ac"),Wr("N","Neutral","N","N","white","ac")],
     note:"Power OFF and locked out before wiring. Follow local electrical code."});
-  if(psdc && tc) C.push({id:"ps_tc",title:"PSDC to TC-100",from:"PSDC",fromDev:"psdc",to:"TC-100",toDev:"tc",
+  // The LTX always gets the power. A TC-100 only organizes sensor wires: it takes its sensor power from the LTX.
+  if(psdc && ltx) C.push({id:"ps_ltx",title:"PSDC to LTX",from:"PSDC",fromDev:"psdc",to:"LTX-100",toDev:"ltx",
+    wires:[Wr("pV","+V","pwr0","DC In",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pwr1","GND",cab("psdc","gnd"),"gnd")],
+    note:"Power goes to the LTX first (Power: DC In / GND)."});
+  else if(psdc && tc) C.push({id:"ps_tc",title:"PSDC to TC-100",from:"PSDC",fromDev:"psdc",to:"TC-100",toDev:"tc",
     wires:[Wr("pV","+V","o:B1",BANK_NAME.o+" · bottom 1",cab("psdc","pwr"),"pwr",BANK_SHORT.o),
-           Wr("mV","−V","g:B1",BANK_NAME.g+" · bottom 1",cab("psdc","gnd"),"gnd",BANK_SHORT.g)]});
-  else if(psdc && ltx) C.push({id:"ps_ltx",title:"PSDC to LTX",from:"PSDC",fromDev:"psdc",to:"LTX-100",toDev:"ltx",
-    wires:[Wr("pV","+V","pwr0","DC In",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pwr1","GND",cab("psdc","gnd"),"gnd")]});
-  if(tc && ltx){
-    const roles=anyModbus?["pwr","gnd","rs_a","rs_b"]:["pwr","gnd"];
-    const to={pwr:["pwr0","DC In"],gnd:["pwr1","GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
-    C.push({id:"tc_ltx",title:"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",tbd:true,
+           Wr("mV","−V","g:B1",BANK_NAME.g+" · bottom 1",cab("psdc","gnd"),"gnd",BANK_SHORT.g)],
+    note:"No LTX on this order, so the PSDC feeds the TC-100's power banks for the sensors."});
+  if(tc && ltx && anyModbus){
+    const roles=["pwr","gnd","rs_a","rs_b"];
+    const to={pwr:["r1_0","RS-485 1 DC Out"],gnd:["r1_3","RS-485 1 GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
+    C.push({id:"tc_ltx",title:"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",
       wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
-      note:"Confirm: the LTX is powered from the TC-100 (DC In / GND). It can also use its 9–30V barrel jack."});
-    if(anyModbus && cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
+      note:"The TC-100 gathers the sensor wires onto one cable to LTX RS-485 1: A+ and B− for data, and the sensors' power from the LTX's RS-485 1 DC Out / GND."});
+    if(cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
   }
   if(has("c100")){
     if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
@@ -1222,8 +1225,12 @@ function connections(){
   [["c50","C50-L",q("c50l")&&ltx],["c50r","C50-R",q("c50r")&&has("c100")]].forEach(([dv,nm,on])=>{ if(on && psdc) C.push({id:"ps_"+dv,title:"PSDC to "+nm,from:"PSDC",fromDev:"psdc",to:nm,toDev:dv,
       wires:[Wr("pV","+V","pp","CN8 24VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","CN8 24VDC −",cab("psdc","gnd"),"gnd")],
       note:nm+" power (CN8, far right): isolated 24 VDC on + and −, 14 or 16 AWG. Land ⏚ on a quality earth with 16 AWG or larger, to the closest earth source."}); });
-  [["chiyu_bf430","Chiyu BF-430"]]
-    .forEach(([f,n])=>{ if(has(f)) C.push({id:f,title:n,from:n,fromDev:f,to:"—",toDev:null,tbd:true,wires:[],note:"Wiring details coming."}); });
+  // Chiyu BF-430: Modbus sensors to Ethernet when there's no LTX. Powered from the PSDC (9~30 VDC).
+  const chiyu=has("chiyu") && !ltx;
+  if(chiyu && psdc) C.push({id:"ps_chiyu",title:"PSDC to BF-430",from:"PSDC",fromDev:"psdc",to:"BF-430",toDev:"chiyu",
+      wires:[Wr("pV","+V","v+","9~30V +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","v-","9~30V −",cab("psdc","gnd"),"gnd")],
+      note:"BF-430 power: 9~30 VDC on the green block (or the DC9~30V jack). RJ45 goes to the site router."});
+  else if(has("chiyu") && ltx) C.push({id:"chiyu",title:"Chiyu BF-430",from:"BF-430",fromDev:null,to:"—",toDev:null,tbd:true,wires:[],note:"This order also has an LTX, so the sensors land on the LTX. The BF-430 isn't drawn."});
   // BinTrac: each bin's load cells → its own SSB-100 → BT260 BINS (bins chained) · PS-17 → BT260 · BT260 COM OUT → LTX BinTrac card
   const bt=has("bintrac_ind");
   if(bt && has("ps17")) C.push({id:"ps17_bt",title:"PS-17 to BT260",from:"PS-17",fromDev:"ps17",to:"BT260",toDev:"bt",
@@ -1235,6 +1242,11 @@ function connections(){
     note:"BT260 COM OUT (lower left on the back) to the BinTrac card in the LTX."});
   const gwC100=ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob");
   let mi=0, hi=0, ai=0;
+  const chainTo=(c,s,prev,roles,why)=>{ c.to=`${P[prev.sku].name} · ${prev.vessel||"#"+(S.sensors.indexOf(prev)+1)}`; c.toDev=prev.id; c.daisy=true; c.sensChain=true;
+    c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),sKey(prev,r),sLbl(prev,r),colorOf(s,r),r)); return why; };
+  // Modbus (off a TC-100) and HART sensors daisy-chain: the first lands on the LTX, each next one on the sensor before it
+  const mbChain=S.sensors.filter(z=>isModbusish(P[z.sku]) && !(z.sku==="smartbob"&&has("c100")));
+  const hartChain=S.sensors.filter(z=>P[z.sku].proto==="hart");
   S.sensors.forEach((s,i)=>{
     const p=P[s.sku], roles=sensorRoles(s.sku), notes=[];
     const c={id:s.id,sensor:true,title:`${p.name} ${p.variant} · ${s.vessel||"Sensor #"+(i+1)}`,
@@ -1253,24 +1265,35 @@ function connections(){
       }
       notes.push("Power: its own 8-30 VDC on (+)1 and 2(−); green ground lead to the ground screw.");
       if(ci===chain.length-1 && chain.length>1) notes.push("Last SmartBob on the chain: do not connect the shield at the enclosure (cut and tape it).");
+    } else if(isModbusish(p) && chiyu && !tc){
+      const ci=mbChain.indexOf(s), prev=mbChain[ci-1], data=["rs_a","rs_b"];
+      const sbT=z=>z.sku==="smartbob", kin=(z,r)=>sbT(z)?{rs_a:"d0",rs_b:"d1"}[r]:sKey(z,r), kout=(z,r)=>sbT(z)?{rs_a:"d0b",rs_b:"d1b"}[r]:sKey(z,r);
+      if(!prev){ c.to="BF-430"; c.toDev="chiyu";
+        c.wires=data.map(r=>Wr(kin(s,r),sLbl(s,r),r==="rs_a"?"485+":"485-",r==="rs_a"?"485 +":"485 −",colorOf(s,r),r));
+        notes.push("RS-485 data: D0(+) to 485 +, D1(−) to 485 −. Do not connect the shield at the sensor enclosure."); }
+      else { notes.push(chainTo(c,s,prev,data,"Daisy chain: D0(+) to D0(+), D1(−) to D1(−) with the sensor before it. Each sensor needs its own Modbus address. Do not connect the shield at the enclosure."));
+        c.wires=data.map(r=>Wr(kin(s,r),sLbl(s,r),kout(prev,r),sLbl(prev,r),colorOf(s,r),r)); }
+      notes.push("Power each sensor from its own 8-30 VDC supply.");
     } else if(isModbusish(p)){
       const k=mi++;
       if(tc){ const slot=TC_SENSOR_SLOTS[k];
         if(slot){ c.to="TC-100"; c.toDev="tc";
           c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),BANK_OF[r]+":"+slot,`${BANK_NAME[BANK_OF[r]]} · ${slot[0]==="T"?"top":"bottom"} ${slot[1]}`,colorOf(s,r),r,BANK_SHORT[BANK_OF[r]])); }
         else notes.push("The TC-100 slots are full. Daisy-chain this sensor from sensor 4.");
-      } else if(ltx){ const port=(k===1 && !gwC100)?"r2":"r1", idx={pwr:0,rs_b:1,rs_a:2,gnd:3}, nm={pwr:"DC Out",rs_b:"B−",rs_a:"A+",gnd:"GND"};
-        c.to="LTX-100"; c.toDev="ltx";
-        c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`${port}_${idx[r]}`,`RS-485 ${port[1]} ${nm[r]}`,colorOf(s,r),r));
-        if(k>=2 || (k>=1 && gwC100)) notes.push(gwC100?"RS-485 2 is for the C-100. Daisy-chain this sensor onto RS-485 1.":"Both RS-485 ports are in use. Daisy-chain this sensor onto RS-485 1.");
+      } else if(ltx){ const ci=mbChain.indexOf(s), prev=mbChain[ci-1], idx={pwr:0,rs_b:1,rs_a:2,gnd:3}, nm={pwr:"DC Out",rs_b:"B−",rs_a:"A+",gnd:"GND"};
+        if(!prev){ c.to="LTX-100"; c.toDev="ltx";
+          c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`r1_${idx[r]}`,`RS-485 1 ${nm[r]}`,colorOf(s,r),r));
+          if(mbChain.length>1) notes.push(`First of ${mbChain.length} Modbus sensors on the daisy chain: it lands on LTX RS-485 1.`); }
+        else notes.push(chainTo(c,s,prev,roles,"Daisy chain: same terminal to same terminal as the sensor before it (power, ground, 485+, 485−). Each sensor needs its own Modbus address."));
       } else notes.push("Add an LTX or TC-100 to see where this sensor lands.");
       if(p.sku==="smartbob"){ c.tbd=true; notes.push("SmartBob wiring still to confirm."); }
     } else if(["hart","analog"].includes(p.proto)){
       if(ltx){ c.to="LTX-100"; c.toDev="ltx";
-        if(p.proto==="hart"){ const card=(hi++<10)?1:2;
-          c.wires=[Wr(sKey(s,"pwr"),sLbl(s,"pwr"),`c${card}_dc`,`HART card ${card} DC OUT (+)`,colorOf(s,"pwr"),"pwr"),
-                   Wr(sKey(s,"gnd"),sLbl(s,"gnd"),`c${card}_sig`,`HART card ${card} SIGNAL (−)`,colorOf(s,"gnd"),"gnd")];
-          if(hi>1) notes.push("HART sensors share the card's DC OUT and SIGNAL terminals (daisy chain). Each needs a unique address.");
+        if(p.proto==="hart"){ const ci=hartChain.indexOf(s), prev=hartChain[ci-1];
+          if(!prev){ c.wires=[Wr(sKey(s,"pwr"),sLbl(s,"pwr"),`c1_dc`,`HART card 1 DC OUT (+)`,colorOf(s,"pwr"),"pwr"),
+                     Wr(sKey(s,"gnd"),sLbl(s,"gnd"),`c1_sig`,`HART card 1 SIGNAL (−)`,colorOf(s,"gnd"),"gnd")];
+            if(hartChain.length>1) notes.push(`First of ${hartChain.length} HART sensors on the daisy chain: it lands on the HART card.`); }
+          else notes.push(chainTo(c,s,prev,["pwr","gnd"],"Daisy chain: + to +, − to − with the HART sensor before it. Each HART sensor needs a unique address."));
         } else { const a=ai++, card=a<4?1:2, n=a%4+1;
           if(a>=8) notes.push("More than 8 4-20 mA sensors: consult BinMaster Technical Support.");
           else c.wires=[Wr(sKey(s,"pwr"),sLbl(s,"pwr"),`c${card}_out${n}`,`4-20 card ${card} OUT ${n} (+)`,colorOf(s,"pwr"),"pwr"),
@@ -1387,6 +1410,33 @@ const fsvg=(w,h,b)=>`<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/
    Each dev*() returns {w,h,b,pos}: b = SVG markup in its own 0..w × 0..h space,
    pos[key] = [x,y,dir]  where the wire meets the terminal; dir -1 = wire leaves upward, +1 = downward. */
 const nest=(svgStr,x,y,w,h)=>svgStr.replace(/<svg\b/,`<svg x="${x}" y="${y}" width="${w}" height="${h}"`);
+/* Chiyu BF-430 TCP/IP ↔ RS232/485 converter (from the unit): black case, gold print, green 4-screw block on the left
+   (9~30V +, 9~30V −, 485 +, 485 −), DB9 RS232, DC jack, RJ45 to the router. Wires leave the block to the left:
+   the 485 pair heads up toward the sensors, power heads down toward the PSDC. */
+function devChiyu(){
+  const W=300, H=250, pos={}, gold="#c9a23a";
+  let b=`<rect x="40" y="6" width="${W-46}" height="${H-46}" rx="6" fill="#151515" stroke="#000" stroke-width="2"/>
+    <rect x="52" y="${H-44}" width="${W-70}" height="34" rx="3" fill="#151515"/>
+    <circle cx="74" cy="${H-26}" r="8" fill="#fff"/><circle cx="${W-38}" cy="${H-26}" r="8" fill="#fff"/>
+    <rect x="${W-8}" y="70" width="8" height="34" fill="#222"/><rect x="${W-8}" y="132" width="8" height="34" fill="#bbb"/>
+    <rect x="34" y="62" width="10" height="46" rx="3" fill="#8f979e"/>
+    <text x="58" y="30" font-size="10" font-weight="700" fill="${gold}">232</text><text x="58" y="44" font-size="10" font-weight="700" fill="${gold}">485</text>
+    <text x="56" y="92" font-size="10" font-weight="700" fill="${gold}">RS232</text>
+    <circle cx="${W-112}" cy="28" r="6" fill="#7fbf7f"/><circle cx="${W-94}" cy="28" r="6" fill="#b3261e"/>
+    <text x="${W-122}" y="32" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">TRANS</text><text x="${W-82}" y="32" font-size="9" font-weight="700" fill="${gold}">POWER</text>
+    <text x="${W-14}" y="84" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">DC9~30V</text>
+    <text x="${W/2+24}" y="116" text-anchor="middle" font-size="34" font-weight="900" fill="${gold}">BF-430</text>
+    <text x="${W/2+24}" y="134" text-anchor="middle" font-size="9.5" font-weight="700" fill="${gold}">TCP/IP-RS232/485 Converter</text>
+    <text x="${W-14}" y="152" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">RJ45 · to router</text>
+    <circle cx="${W-44}" cy="178" r="5" fill="#b3261e"/><circle cx="${W-26}" cy="178" r="5" fill="#b3261e"/>
+    <text x="${W-14}" y="194" text-anchor="end" font-size="8" fill="${gold}">100M LINK</text>
+    <rect x="2" y="140" width="40" height="94" rx="3" fill="#3f7a4a" stroke="#1f4a28"/>`;
+  [["v+","9~30V +",-0,1],["v-","9~30V −",1,1],["485+","485 +",2,-1],["485-","485 −",3,-1]].forEach(([k,l,i,dir])=>{ const cy=152+i*22;
+    b+=`<circle cx="24" cy="${cy}" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,${cy+3} l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="${cy+4}" font-size="11" font-weight="800" fill="${gold}">${l}</text>`;
+    pos[k]=[2,cy,dir,-1]; });
+  return {w:W,h:H,b,pos};
+}
 function devPSDC(){
   const x=10,y=5,w=110,h=210, Pp={mV:[x+60,y+20],pV:[x+88,y+20],N:[x+60,y+h-22],L:[x+88,y+h-22]};
   const b=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#eef0f2" stroke="#14202e" stroke-width="2"/>
@@ -1635,7 +1685,7 @@ function devSBTerm(last){
 }
 function sensorDev(s){
   const p=P[s.sku], roles=sensorRoles(s.sku), keys=roles.map(r=>sKey(s,r));
-  if(p.sku==="smartbob" && has("c100")){ const ch=S.sensors.filter(z=>z.sku==="smartbob"); return devSBTerm(ch[ch.length-1].id===s.id); }
+  if(p.sku==="smartbob" && (has("c100")||(has("chiyu")&&!has("ltx")&&!has("tc100")))){ const ch=S.sensors.filter(z=>z.sku==="smartbob"); return devSBTerm(ch[ch.length-1].id===s.id); }
   if(p.family==="ncr") return devNCR(p.proto==="modbus"?"modbus":"loop");
   if(p.family==="bintrac") return devBinTrac(btLegs());
   const pic = p.family==="cncr" ? icon(p.icon) : (p.part && HAVE_PARTS && BST_PARTS[p.part] ? partPic(p.part) : icon(p.icon));
@@ -1773,7 +1823,8 @@ function systemDevSVG(forReport=false){
   const c100=has("c100"); if(c100) devs.c100=devC100(); if(q("c50l")&&has("ltx")) devs.c50=devC50("C50-L"); if(q("c50r")&&c100) devs.c50r=devC50("C50-R");
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
-  const hubIds=[...(c100?["c100"]:[]),...(devs.c50r?["c50r"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[])], hubGap=k=>k==="bt"?200:40,   // the BT260's wires leave its left edge, so it gets room
+  if(has("chiyu") && !has("ltx")) devs.chiyu=devChiyu();
+  const hubIds=[...(c100?["c100"]:[]),...(devs.c50r?["c50r"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[]),...(devs.chiyu?["chiyu"]:[])], hubGap=k=>(k==="bt"||k==="chiyu")?200:40,   // the BT260's wires leave its left edge, so it gets room
     hubW=hubIds.reduce((a,k,i)=>a+devs[k].w+(i?hubGap(k):0),0);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
   let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
@@ -1790,7 +1841,7 @@ function systemDevSVG(forReport=false){
   // one sleeve per cable; band 1 = sensor cables, band 2 = TC-100 ↔ LTX / PSDC cables
   const W1=[], W2=[];
   const hub=hubIds.length>0;
-  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || (c.daisy && !c.binChain))) ? W2 : W1).push({c,ws}); });
+  C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || (c.daisy && !c.binChain && !c.sensChain))) ? W2 : W1).push({c,ws}); });
   const band1=y+86; y=band1+W1.length*LANE+70;
   if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
   if(hub){ if(typeof hubPlaced!=="undefined"&&hubPlaced) hubIds.forEach(k=>place[k][1]=y);
@@ -2382,7 +2433,7 @@ function wireDiagramSVG(forReport=false){
   }
   if(!sens.length && !analog.length) g+=`<text x="560" y="300" text-anchor="middle" fill="#6b7a8c">Add sensors to see them here</text>`;
   if(analog.length) g+=`<text x="16" y="${H-12}" fill="#8e24aa" font-size="12">${analog.length} HART / 4-20 mA sensor(s): wired as individual loops — drawing to come.</text>`;
-  if(has("chiyu_bf430")) g+=`<text x="${Wd-16}" y="${H-28}" text-anchor="end" font-size="11">Chiyu BF-430 on order (RS-485 ↔ Ethernet)</text>`;
+
   if(has("rs485_usb")) g+=`<text x="${Wd-16}" y="${H-12}" text-anchor="end" font-size="11">485→USB adapter: for bench setup from a PC</text>`;
   return g+`</svg>`;
 }
