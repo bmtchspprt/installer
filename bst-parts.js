@@ -1,11 +1,11 @@
-/* Version 7 — BST default parts library
+/* Version 12 — BST default parts library
    Drawings of every BST part, used by the installer app, the wiring guide and the Quick Start Guide.
    Each function returns SVG markup. Wrap it in an <svg> with the viewBox from BST_PARTS below,
    and include DEFS once per <svg> (it holds the shading).
    Safe to load next to index.html: it defines no names the app also uses.
 
-   Parts:  NCR Modbus · NCR HART / 4-20 · TC-100 · LTX Modbus · LTX HART · LTX 4-20 mA · PSDC
-           BinTrac load cell mount · BinTrac weight indicator · BinTrac summing box · SmartBob II · BinCloud
+   Parts:  NCR Modbus · NCR HART / 4-20 · TC-100 · LTX Modbus · LTX HART · LTX 4-20 mA · LTX BinTrac · LTX BinTrac expansion card · PSDC
+           BinTrac load cell mount · BinTrac weight indicator · BinTrac summing box · BinTrac BT260 front · BinTrac BT260 board · SmartBob II · BinCloud
 */
 
 function screw(cx,cy,r=8){ return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#333" stroke-width="1.6"/>
@@ -351,6 +351,32 @@ function cloud(x,y,w=120){ const s=w/120;
 
 /* ---- LTX-100 board (locked-in drawing): Power · RS-485 1 · RS-485 2 · Boot/Reset · Expansion 1 · Expansion 2 · Shield ----
    model: "modbus" (empty expansion ports) · "hart" · "analog" (4-20 mA cards). Returns {w,h,b,pos}. */
+/* LTX BinTrac expansion card (green), drawn from the unit, no wires.
+   Lever terminals: DC Out · Rx− · Rx+ · GND, then OUT+ · OUT−. The BinTrac indicator's COM OUT lands here. */
+function bintracCardBody(px,py,cw,ch,tblock){
+  const pw=16, x0=px+10, x1=x0+4*pw+14;
+  let b=`<rect x="${px-2}" y="${py-2}" width="${cw+4}" height="${ch+4}" rx="3" fill="#2f6b3a" stroke="#123a1a" stroke-width="1.5"/>
+    ${[[px+12,py+ch-14],[px+cw-12,py+ch-14]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="7" fill="#d8dde1" stroke="#555"/><circle cx="${cx}" cy="${cy}" r="3" fill="#777"/>`).join("")}
+    <rect x="${px+cw/2-36}" y="${py+112}" width="52" height="20" fill="#1a1a1a"/>
+    ${Array.from({length:6},(_,i)=>`<rect x="${px+cw/2-33+i*8}" y="${py+115}" width="5" height="5" fill="#555"/><rect x="${px+cw/2-33+i*8}" y="${py+123}" width="5" height="5" fill="#555"/>`).join("")}
+    <rect x="${px+cw/2+26}" y="${py+114}" width="16" height="14" fill="#f2f2f2"/>
+    <text x="${px+cw/2}" y="${py+ch-56}" text-anchor="middle" font-size="17" font-weight="900" fill="#fff">BinTrac</text>
+    <text x="${px+cw/2}" y="${py+ch-42}" text-anchor="middle" font-size="8" fill="#fff" opacity=".85">Expansion card</text>
+    <text x="${px+cw/2}" y="${py+ch-24}" text-anchor="middle" font-size="6" fill="#e6f0e8">PCB 1700-86</text>`;
+  b+=tblock(x0,[["bt_dc","DC Out"],["bt_rxm","Rx−"],["bt_rxp","Rx+"],["bt_gnd","GND"]],"");
+  b+=tblock(x1,[["bt_op","OUT+"],["bt_om","OUT−"]],"");
+  return b;
+}
+/* The card on its own, before it goes in the LTX */
+function bintracCard(){
+  const pos={}, pw=16, y1=40;
+  const tblock=(x0,keys)=>keys.map(([k,l],i)=>{ const tx=x0+i*pw; pos[k]=[tx+pw/2,y1,-1];
+    return `<rect x="${tx}" y="${y1}" width="${pw}" height="34" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${y1+3}" width="${pw-6}" height="10" rx="1.5" fill="#ef7d32"/>
+      <rect x="${tx+4}" y="${y1+19}" width="${pw-8}" height="11" rx="1" fill="#2a2a2a"/>
+      <text transform="translate(${tx+pw/2+3.2},${y1+40}) rotate(-90)" text-anchor="end" font-size="8.5" font-weight="700" fill="#fff">${l}</text>`; }).join("");
+  return {w:140,h:218,b:bintracCardBody(2,18,136,198,tblock),pos};
+}
+
 function ltxBoard(model){
   const pw=16, y1=40, pos={}; let b="", x=24;
   const tblock=(x0,keys,cap,lblColor="#fff")=>{ let s_="";
@@ -367,9 +393,11 @@ function ltxBoard(model){
   body+=`<circle cx="${x+4}" cy="${y1+6}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/><circle cx="${x+4}" cy="${y1+26}" r="5" fill="#2f6fd6" stroke="#0d2a5a"/>
     <text x="${x+4}" y="${y1-4}" text-anchor="middle" font-size="5.5" fill="#fff">BOOT</text><text x="${x+4}" y="${y1+40}" text-anchor="middle" font-size="5.5" fill="#fff">RESET</text>`;
   x+=20;
-  const portW = model==="analog"?150:100;
+  const portW = model==="analog"?150:model==="bintrac"?136:100;
   [1,2].forEach(n=>{ const px=x, py=18, ph=214;
-    if(model==="modbus"){
+    if(model==="bintrac" && n===1){   // green BinTrac card in expansion port 1
+      body+=bintracCardBody(px,py,portW,ph,tblock);
+    } else if(model==="modbus" || model==="bintrac"){
       body+=`<rect x="${px}" y="${py}" width="${portW}" height="${ph}" fill="none" stroke="#fff" stroke-width="1.2"/>
         <rect x="${px+portW/2-20}" y="${py+ph-34}" width="40" height="12" fill="#141414"/>
         ${[[px+12,py+12],[px+portW-12,py+12],[px+12,py+ph-12],[px+portW-12,py+ph-12]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="7" fill="#e9c46a" stroke="#7a5a10"/><circle cx="${cx}" cy="${cy}" r="3" fill="#3b2a05"/>`).join("")}
@@ -409,6 +437,116 @@ function ltxBoard(model){
   return {w:W,h:276,b,pos};
 }
 
+/* BinTrac BT260 indicator, front, drawn from the unit: level bar (FULL to LOW), red 5-digit display,
+   bin lights A–D, ▲ ▼ (both = ZERO) and the yellow BIN button. lit = how many level lights are on (0–12). */
+function bt260Front(lit=7, reading="26629"){
+  const W=420, H=440, face="#33406f", ink="#e9edf7";
+  let b=`<rect x="0" y="0" width="${W}" height="${H}" rx="14" fill="#c9cdd1" stroke="#8d9298" stroke-width="2"/>
+    ${[[20,20],[W-20,20],[20,H-20],[W-20,H-20]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#9aa0a6" stroke="#666"/>`).join("")}
+    <rect x="30" y="30" width="${W-60}" height="${H-60}" rx="18" fill="${face}" stroke="#1f2850" stroke-width="2"/>
+    <path d="M30,60 Q30,30 60,30 H128 V${H-30} H60 Q30,${H-30} 30,${H-60} Z" fill="#3c4a80"/>
+    <line x1="128" y1="30" x2="128" y2="${H-30}" stroke="#56649a" stroke-width="2"/>`;
+  // level lights, 12 from LOW (bottom) to FULL (top)
+  for(let i=0;i<12;i++){ const cy=H-62-i*27.5, on=i<lit;
+    b+=`<circle cx="62" cy="${cy}" r="6.5" fill="${on?"#ff5a1f":"#4a1d14"}" stroke="#1a1a1a" stroke-width="1"/>${on?`<circle cx="62" cy="${cy}" r="10" fill="#ff5a1f" opacity=".18"/>`:""}`; }
+  [["FULL",11],["3/4",8.25],["1/2",5.5],["1/4",2.75],["LOW",0]].forEach(([t,i])=>{ const cy=H-62-i*27.5;
+    b+=`<path d="M74,${cy} H92" stroke="${ink}" stroke-width="1.5"/><text x="96" y="${cy+4}" font-size="11" font-weight="700" fill="${ink}">${t}</text>`; });
+  // logo
+  b+=`<text x="${(128+W-30)/2}" y="84" text-anchor="middle" font-size="34" font-weight="700" letter-spacing="1" fill="#f1f1f1">BINTRAC<tspan font-size="11" dy="-18">®</tspan></text>
+    <path d="M150,92 H${W-48}" stroke="#d8dce4" stroke-width="1.2"/>
+    <text x="${(128+W-30)/2}" y="112" text-anchor="middle" font-size="16" fill="#f1f1f1">Bin Weighing System</text>
+    <text x="${W-48}" y="128" text-anchor="end" font-size="10" font-style="italic" fill="#f1f1f1">BT260</text>`;
+  // display
+  b+=`<rect x="146" y="140" width="${W-190}" height="70" rx="6" fill="#1a0606" stroke="#0a0a0a" stroke-width="3"/>
+    <text x="${(146+W-44)/2}" y="195" text-anchor="middle" font-size="52" font-family="ui-monospace,Menlo,monospace" font-weight="700" letter-spacing="2" fill="#ff2a1a" ${String(reading).length>5?`textLength="${W-212}" lengthAdjust="spacingAndGlyphs"`:""}>${reading}</text>`;
+  // bin lights
+  ["A","B","C","D"].forEach((t,i)=>{ const cx=166+i*58;
+    b+=`<circle cx="${cx}" cy="234" r="5" fill="${i===0?"#ff7a1a":"#4a1d14"}" stroke="#111"/><text x="${cx}" y="256" text-anchor="middle" font-size="13" font-weight="700" fill="${ink}">${t}</text>`; });
+  // buttons
+  const btn=(cx,cy,up)=>`<rect x="${cx-30}" y="${cy-22}" width="60" height="44" rx="14" fill="#25306a" stroke="#141b40" stroke-width="2"/>
+    <path d="${up?`M${cx-13},${cy+7} L${cx},${cy-9} L${cx+13},${cy+7} Z`:`M${cx-13},${cy-7} L${cx},${cy+9} L${cx+13},${cy-7} Z`}" fill="#e9edf7"/>`;
+  b+=btn(200,296,true)+btn(306,296,false)
+    +`<path d="M200,322 V332 H238 M268,332 H306 V322" fill="none" stroke="${ink}" stroke-width="1.4"/><text x="253" y="336" text-anchor="middle" font-size="10" font-weight="700" fill="${ink}">ZERO</text>
+    <circle cx="253" cy="370" r="20" fill="#f2d21b" stroke="#8a7408" stroke-width="2"/><text x="253" y="374" text-anchor="middle" font-size="10" font-weight="900" fill="#1a1a1a">BIN</text>
+    <text x="${(128+W-30)/2}" y="${H-38}" text-anchor="middle" font-size="7" fill="#c9cfe0">Made in USA by HerdStar</text>`;
+  return {w:W,h:H,b};
+}
+
+/* BinTrac BT260 board (back of the indicator), drawn from the unit, no wires.
+   Black mounting plate, blue Herdstar PCB. Terminals:
+   left 6-way block: + COM IN − · + 12V OUT − (these four are "BINS") · + 12V OUT −
+   left 2-way block: + COM OUT −      right 2-way block: 12V IN + −
+   pos: terminal key → [x, y, side] where side is "L" or "R" (the way a wire leaves). */
+function bt260Board(){
+  const W=520, H=500, pos={};
+  const term=(x,y,key,side)=>{ pos[key]=[side==="L"?x:x+44,y+13,side];
+    return `<rect x="${x}" y="${y}" width="44" height="26" fill="#2d7fd0" stroke="#1a4f86" stroke-width="1.2"/>
+      <rect x="${x+(side==="L"?6:16)}" y="${y+5}" width="22" height="16" rx="2" fill="#c9ced3" stroke="#6b7177"/>
+      <circle cx="${x+(side==="L"?17:27)}" cy="${y+13}" r="5" fill="#e6e9ec" stroke="#555"/><path d="M${x+(side==="L"?13:23)},${y+13}h8" stroke="#555" stroke-width="1.4"/>`; };
+  const pcb="#0f5f93", ink="#e8f1f8";
+  let b=`<rect x="0" y="0" width="${W}" height="${H}" rx="22" fill="#151515"/>
+    ${[[28,28],[W-28,28],[28,H-28],[W-28,H-28]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="11" fill="#e9e3d6" stroke="#333"/>`).join("")}
+    <path d="M78,40 H${W-78} L${W-44},74 V${H-60} L${W-70},${H-34} H70 L44,${H-60} V74 Z" fill="${pcb}" stroke="#0a4870" stroke-width="2"/>
+    <text x="${W/2}" y="86" text-anchor="middle" font-size="26" font-family="ui-monospace,Menlo,monospace" fill="${ink}">MODEL BT260</text>
+    <rect x="${W/2-62}" y="96" width="124" height="34" rx="7" fill="#fff"/><rect x="${W/2-56}" y="101" width="24" height="24" fill="#222"/>
+    <text x="${W/2+12}" y="110" text-anchor="middle" font-size="7" fill="#333">ASY-000233X</text><text x="${W/2+12}" y="121" text-anchor="middle" font-size="7" fill="#333">457014-000</text>
+    ${[0,1].map(r=>Array.from({length:30},(_,i)=>`<circle cx="${124+i*10.2}" cy="${160+r*52}" r="3" fill="#aeb6bd" stroke="#5d6a75"/>`).join("")).join("")}
+    <text x="${W/2+20}" y="186" text-anchor="middle" font-size="10" font-family="ui-monospace,Menlo,monospace" fill="${ink}">HERDSTAR LLC · PCB-000082J</text>
+    <rect x="254" y="232" width="112" height="24" fill="#111" stroke="#444"/>
+    ${[0,1].map(r=>Array.from({length:11},(_,i)=>`<rect x="${258+i*10}" y="${235+r*10}" width="6" height="6" fill="#333"/>`).join("")).join("")}
+    <text x="316" y="272" text-anchor="middle" font-size="11" font-family="ui-monospace,Menlo,monospace" fill="${ink}">OPTIONS  J1</text>
+    <circle cx="222" cy="244" r="13" fill="#d7dbdf" stroke="#555"/><circle cx="222" cy="244" r="4" fill="#888"/>
+    ${[[440,236,"C10"],[440,312,"C13"]].map(([cx,cy,t])=>`<text x="${cx}" y="${cy-38}" text-anchor="middle" font-size="10" fill="${ink}">${t}</text>
+      <circle cx="${cx}" cy="${cy}" r="28" fill="#1b1b1b"/><circle cx="${cx}" cy="${cy}" r="21" fill="#c9ced3"/><path d="M${cx-10},${cy}h20M${cx},${cy-10}v20" stroke="#8a9096" stroke-width="2"/>`).join("")}
+    <circle cx="270" cy="${H-74}" r="34" fill="#cfd3d7" stroke="#777" stroke-width="2"/><text x="270" y="${H-70}" text-anchor="middle" font-size="9" fill="#555">CR2032</text>
+    <text x="270" y="${H-118}" text-anchor="middle" font-size="12" font-family="ui-monospace,Menlo,monospace" fill="${ink}">CR2032 +UP</text>
+    <rect x="384" y="${H-92}" width="18" height="40" fill="#111"/><text x="374" y="${H-70}" text-anchor="end" font-size="10" fill="${ink}">J2</text>`;
+  // left 6-way terminal block
+  const L=(t,y)=>`<text x="84" y="${y}" font-size="15" font-family="ui-monospace,Menlo,monospace" fill="${ink}">${t}</text>`;
+  [["cin+",0],["cin-",1],["bins+",2],["bins-",3],["aux+",4],["aux-",5]].forEach(([k,i])=>b+=term(30,232+i*26,k,"L"));
+  b+=L("+ COM",252)+L("−  IN",277)+`<path d="M80,286h70" stroke="${ink}"/>`+L("+ 12V",304)+L("− OUT",329)+`<path d="M80,338h116" stroke="${ink}"/>`
+    +`<text x="174" y="262" font-size="18" font-family="ui-monospace,Menlo,monospace" fill="${ink}" text-anchor="middle">B</text><text x="174" y="284" font-size="18" font-family="ui-monospace,Menlo,monospace" fill="${ink}" text-anchor="middle">I</text><text x="174" y="306" font-size="18" font-family="ui-monospace,Menlo,monospace" fill="${ink}" text-anchor="middle">N</text><text x="174" y="328" font-size="18" font-family="ui-monospace,Menlo,monospace" fill="${ink}" text-anchor="middle">S</text>`
+    +L("+ 12V",356)+L("− OUT",381)+`<path d="M80,390h70" stroke="${ink}"/>`;
+  // left 2-way: COM OUT
+  [["cout+",0],["cout-",1]].forEach(([k,i])=>b+=term(30,398+i*26,k,"L"));
+  b+=L("+ COM",418)+L("− OUT",443);
+  b+=`<rect x="150" y="402" width="26" height="22" rx="2" fill="#f4f4f2" stroke="#9a9a96"/><rect x="155" y="407" width="16" height="8" fill="#d9d9d4"/>
+      <rect x="150" y="430" width="26" height="22" rx="2" fill="#f4f4f2" stroke="#9a9a96"/><rect x="155" y="435" width="16" height="8" fill="#d9d9d4"/>`;
+  // right 2-way: 12V IN
+  [["pwr+",0],["pwr-",1]].forEach(([k,i])=>b+=term(W-74,360+i*26,k,"R"));
+  b+=`<text x="${W-82}" y="380" text-anchor="end" font-size="15" font-family="ui-monospace,Menlo,monospace" fill="${ink}">12V +</text>
+      <text x="${W-82}" y="405" text-anchor="end" font-size="15" font-family="ui-monospace,Menlo,monospace" fill="${ink}">IN  −</text>`;
+  return {w:W,h:H,b,pos};
+}
+
+/* Chiyu BF-430 TCP/IP ↔ RS232/485 converter (from the unit): black case, gold print, green 4-screw block on the left
+   (9~30V +, 9~30V −, 485 +, 485 −), DB9 RS232, DC jack, RJ45 to the router. Wires leave the block to the left:
+   the 485 pair heads up toward the sensors, power heads down toward the PSDC. */
+function devChiyu(){
+  const W=300, H=250, pos={}, gold="#c9a23a";
+  let b=`<rect x="40" y="6" width="${W-46}" height="${H-46}" rx="6" fill="#151515" stroke="#000" stroke-width="2"/>
+    <rect x="52" y="${H-44}" width="${W-70}" height="34" rx="3" fill="#151515"/>
+    <circle cx="74" cy="${H-26}" r="8" fill="#fff"/><circle cx="${W-38}" cy="${H-26}" r="8" fill="#fff"/>
+    <rect x="${W-8}" y="70" width="8" height="34" fill="#222"/><rect x="${W-8}" y="132" width="8" height="34" fill="#bbb"/>
+    <rect x="34" y="62" width="10" height="46" rx="3" fill="#8f979e"/>
+    <text x="58" y="30" font-size="10" font-weight="700" fill="${gold}">232</text><text x="58" y="44" font-size="10" font-weight="700" fill="${gold}">485</text>
+    <text x="56" y="92" font-size="10" font-weight="700" fill="${gold}">RS232</text>
+    <circle cx="${W-112}" cy="28" r="6" fill="#7fbf7f"/><circle cx="${W-94}" cy="28" r="6" fill="#b3261e"/>
+    <text x="${W-122}" y="32" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">TRANS</text><text x="${W-82}" y="32" font-size="9" font-weight="700" fill="${gold}">POWER</text>
+    <text x="${W-14}" y="84" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">DC9~30V</text>
+    <text x="${W/2+24}" y="116" text-anchor="middle" font-size="34" font-weight="900" fill="${gold}">BF-430</text>
+    <text x="${W/2+24}" y="134" text-anchor="middle" font-size="9.5" font-weight="700" fill="${gold}">TCP/IP-RS232/485 Converter</text>
+    <text x="${W-14}" y="152" text-anchor="end" font-size="9" font-weight="700" fill="${gold}">RJ45 · to router</text>
+    <circle cx="${W-44}" cy="178" r="5" fill="#b3261e"/><circle cx="${W-26}" cy="178" r="5" fill="#b3261e"/>
+    <text x="${W-14}" y="194" text-anchor="end" font-size="8" fill="${gold}">100M LINK</text>
+    <rect x="2" y="140" width="40" height="94" rx="3" fill="#3f7a4a" stroke="#1f4a28"/>`;
+  [["v+","9~30V +",-0,1],["v-","9~30V −",1,1],["485+","485 +",2,-1],["485-","485 −",3,-1]].forEach(([k,l,i,dir])=>{ const cy=152+i*22;
+    b+=`<circle cx="24" cy="${cy}" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,${cy+3} l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="${cy+4}" font-size="11" font-weight="800" fill="${gold}">${l}</text>`;
+    pos[k]=[2,cy,dir,-1]; });
+  return {w:W,h:H,b,pos};
+}
+
 /* Registry: name, how to draw it, and the viewBox that frames it */
 const BST_PARTS = {
   "ncr-modbus":        {name:"NCR Modbus",               viewBox:"-70 -8 172 168",  draw:()=>ncrBody(0,0,1,null,"modbus")},
@@ -417,10 +555,15 @@ const BST_PARTS = {
   "ltx-modbus":        {name:"LTX-100 Modbus", get viewBox(){ return "0 0 "+ltxBoard("modbus").w+" 276"; }, draw:()=>ltxBoard("modbus").b},
   "ltx-hart":          {name:"LTX-100 HART", get viewBox(){ return "0 0 "+ltxBoard("hart").w+" 276"; }, draw:()=>ltxBoard("hart").b},
   "ltx-4-20":          {name:"LTX-100 4-20 mA", get viewBox(){ return "0 0 "+ltxBoard("analog").w+" 276"; }, draw:()=>ltxBoard("analog").b},
+  "ltx-bintrac":       {name:"LTX-100 BinTrac", get viewBox(){ return "0 0 "+ltxBoard("bintrac").w+" 276"; }, draw:()=>ltxBoard("bintrac").b},
+  "ltx-bintrac-card":  {name:"LTX BinTrac expansion card", viewBox:"-6 10 152 216", draw:()=>bintracCard().b},
+  "chiyu-bf430":       {name:"Chiyu BF-430 converter", viewBox:"-4 -4 308 258", draw:()=>devChiyu().b},
   "psdc":              {name:"PSDC power supply",        viewBox:"-40 -8 290 290",  draw:()=>psdcBox(0,0,1)},
   "bintrac-mount":     {name:"BinTrac load cell mount",  viewBox:"-20 -60 270 330", draw:()=>bintracMount(0,0,1)},
   "bintrac-indicator": {name:"BinTrac weight indicator", viewBox:"-50 -10 400 360", draw:()=>bintracIndicator(0,0,1)},
   "bintrac-summing":   {name:"BinTrac summing box",      viewBox:"-52 -8 404 312",  draw:()=>summingBox(0,0,1)},
+  "bintrac-bt260-front":{name:"BinTrac BT260 indicator (front)", viewBox:"-4 -4 428 448", draw:()=>bt260Front().b},
+  "bintrac-bt260":     {name:"BinTrac BT260 inside (board)",      viewBox:"-4 -4 528 508",   draw:()=>bt260Board().b},
   "smartbob":          {name:"SmartBob II",              viewBox:"-20 -8 280 410",  draw:()=>smartBob(0,0,1)},
   "bincloud":          {name:"BinCloud",                 viewBox:"0 0 120 80",      draw:()=>cloud(0,0,120)}
 };
