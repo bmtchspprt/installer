@@ -1,4 +1,4 @@
-<!-- Version 54 — BST Installer App -->
+<!-- Version 55 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "54"
+  APP_VERSION: "55"
 };
 
 /* =========================================================
@@ -572,7 +572,7 @@ function syncSensors(){
       // fixed wire list for this sensor type; keep any colors already picked
       const old = sn.wires||[];
       // the installer's own wire fills power/ground/485; load cells keep their standard colors
-      const std=SKU_ROLES[p.sku]==="loadcell" ? (STD_COLORS.loadcell) : (S.mywire||savedMyWire());
+      const std=SKU_ROLES[p.sku]==="loadcell" ? (STD_COLORS.loadcell) : p.family==="cncr" ? STD_COLORS.modbus4 : (S.mywire||savedMyWire());
       sn.wires = sensorRoles(p.sku).map(r=>({purpose:r, color:(old.find(w=>w.purpose===r)||{}).color||std[r]||""}));
       sn.splice=false;
       // CNCR sensors come with a built-in cable; every other sensor and device has none
@@ -1175,6 +1175,12 @@ const BANK_OF   = {pwr:"o", gnd:"g", rs_a:"b", rs_b:"w"};
 const BANK_NAME = {o:"Red bank (Power)", g:"Black bank (Ground)", b:"Blue bank (485+)", w:"Gray bank (485−)"};
 const BANK_SHORT= {o:"Red · Power", g:"Black · Ground", b:"Blue · 485+", w:"Gray · 485−"};
 const TC_SENSOR_SLOTS = ["T1","T2","T3","B3"];          // sensors on top; bottom 1 = PSDC, bottom 2 = LTX
+/* Several TC-100s: the sensors are shared out as evenly as possible (5 sensors on 2 → 3 + 2).
+   TC-100 #1 goes to the LTX; each next TC-100 chains from its bottom 2 into the bottom 3 of the one before. */
+const tcCount = () => Math.max(0, q("tc100"));
+const tcId = i => i===0 ? "tc" : "tc"+(i+1);
+function tcSplit(n){ const k=Math.max(1,tcCount()), out=[]; let left=n;
+  for(let i=0;i<k;i++){ const take=Math.ceil(left/(k-i)); out.push(take); left-=take; } return out; }
 const NCR_TERM = {pwr:"1", gnd:"2", rs_a:"3", rs_b:"4"};
 const NCR_TERM_LBL = {1:"1 (+)", 2:"2 (−)", 3:"3 D0(+)", 4:"4 D1(−)"};
 const isModbusish = p => ["cncr_modbus","ncr_modbus","smartbob"].includes(p.sku);
@@ -1200,11 +1206,14 @@ function connections(){
   if(tc && ltx && anyModbus){
     const roles=["pwr","gnd","rs_a","rs_b"];
     const to={pwr:["r1_0","RS-485 1 DC Out"],gnd:["r1_3","RS-485 1 GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
-    C.push({id:"tc_ltx",title:"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",
+    C.push({id:"tc_ltx",title:tcCount()>1?"TC-100 #1 to LTX":"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",
       wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
       note:"The TC-100 gathers the sensor wires onto one cable to LTX RS-485 1: A+ and B− for data, and the sensors' power from the LTX's RS-485 1 DC Out / GND."});
     if(cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
   }
+  for(let i=1;i<tcCount();i++) C.push({id:"tc_chain"+i,title:`TC-100 #${i+1} to TC-100 #${i}`,from:`TC-100 #${i+1}`,fromDev:tcId(i),to:`TC-100 #${i}`,toDev:tcId(i-1),
+    wires:["pwr","gnd","rs_a","rs_b"].map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",BANK_OF[r]+":B3",BANK_NAME[BANK_OF[r]]+" · bottom 3",cab("ltx",r)||S.mywire[r]||"",r),{as:BANK_SHORT[BANK_OF[r]]})),
+    note:`TC-100 #${i+1} chains to TC-100 #${i}: bottom 2 to bottom 3, same bank to same bank (power, ground, 485+, 485−). Carry the shield through.`});
   if(has("c100")){
     if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
       wires:[Wr("pV","+V","p1","CN8 16-24V",cab("psdc","pwr"),"pwr"),Wr("mV","−V","p2","CN8 16-24V",cab("psdc","gnd"),"gnd")],
@@ -1276,10 +1285,12 @@ function connections(){
       notes.push("Power each sensor from its own 8-30 VDC supply.");
     } else if(isModbusish(p)){
       const k=mi++;
-      if(tc){ const slot=TC_SENSOR_SLOTS[k];
-        if(slot){ c.to="TC-100"; c.toDev="tc";
+      if(tc){ const tcS=S.sensors.filter(z=>isModbusish(P[z.sku]) && !(z.sku==="smartbob"&&has("c100"))), sp=tcSplit(tcS.length), multi=tcCount()>1;
+        let ti=0, rest=k; while(ti<sp.length-1 && rest>=sp[ti]){ rest-=sp[ti]; ti++; }
+        const slots=multi?["T1","T2","T3"]:TC_SENSOR_SLOTS, slot=slots[rest];
+        if(slot){ c.to=multi?`TC-100 #${ti+1}`:"TC-100"; c.toDev=tcId(ti);
           c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),BANK_OF[r]+":"+slot,`${BANK_NAME[BANK_OF[r]]} · ${slot[0]==="T"?"top":"bottom"} ${slot[1]}`,colorOf(s,r),r,BANK_SHORT[BANK_OF[r]])); }
-        else notes.push("The TC-100 slots are full. Daisy-chain this sensor from sensor 4.");
+        else notes.push(`TC-100${multi?" #"+(ti+1):""} is full. Add a TC-100, or daisy-chain this sensor from the one before it.`);
       } else if(ltx){ const ci=mbChain.indexOf(s), prev=mbChain[ci-1], idx={pwr:0,rs_b:1,rs_a:2,gnd:3}, nm={pwr:"DC Out",rs_b:"B−",rs_a:"A+",gnd:"GND"};
         if(!prev){ c.to="LTX-100"; c.toDev="ltx";
           c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`r1_${idx[r]}`,`RS-485 1 ${nm[r]}`,colorOf(s,r),r));
@@ -1454,11 +1465,11 @@ function devPSDC(){
     ${scr(...Pp.N)}${scr(...Pp.L)}`;
   return {w:130,h:220,b,pos:{mV:[...Pp.mV,-1],pV:[...Pp.pV,-1],N:[...Pp.N,1],L:[...Pp.L,1]}};
 }
-function devTC(){
+function devTC(n){
   const x=40,y=14,w=384,h=124,bw=96, pos={};
   const banks=[["g","#2f3133","#fff","Ground"],["o","#c62828","#fff","Power"],["b","#1f5fd6","#fff","485+"],["w","#c9cdd1","#14202e","485−"]];
   let b=`<rect x="${x-9}" y="${y-9}" width="${w+18}" height="${h+18}" rx="10" fill="#bfc4c9" stroke="#6b7277" stroke-width="1.5"/>
-    <text transform="translate(${x-20},${y+h/2}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="900">TC-100</text>`;
+    <text transform="translate(${x-20},${y+h/2}) rotate(-90)" text-anchor="middle" font-size="13" font-weight="900">TC-100${n?" #"+n:""}</text>`;
   banks.forEach(([id,fill,txt,name],bi)=>{ const bx=x+bi*bw;
     b+=`<rect x="${bx}" y="${y}" width="${bw}" height="${h}" fill="${fill}" stroke="#111" stroke-width="2"/>`;
     for(let i=0;i<3;i++){ const cx=bx+bw*(0.2+0.3*i);
@@ -1819,12 +1830,12 @@ function systemDevSVG(forReport=false){
   const sens=S.sensors.filter(s=>C.find(c=>c.id===s.id));
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
-  if(tc) devs.tc=devTC(); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
+  if(tc) for(let i=0;i<tcCount();i++) devs[tcId(i)]=devTC(tcCount()>1?i+1:0); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
   const c100=has("c100"); if(c100) devs.c100=devC100(); if(q("c50l")&&has("ltx")) devs.c50=devC50("C50-L"); if(q("c50r")&&c100) devs.c50r=devC50("C50-R");
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
   if(has("chiyu") && !has("ltx")) devs.chiyu=devChiyu();
-  const hubIds=[...(c100?["c100"]:[]),...(devs.c50r?["c50r"]:[]),...(devs.c50?["c50"]:[]),...(tc?["tc"]:[]),...(devs.bt?["bt"]:[]),...(devs.chiyu?["chiyu"]:[])], hubGap=k=>(k==="bt"||k==="chiyu")?200:40,   // the BT260's wires leave its left edge, so it gets room
+  const hubIds=[...(c100?["c100"]:[]),...(devs.c50r?["c50r"]:[]),...(devs.c50?["c50"]:[]),...(tc?Array.from({length:tcCount()},(_,i)=>tcId(i)):[]),...(devs.bt?["bt"]:[]),...(devs.chiyu?["chiyu"]:[])], hubGap=k=>(k==="bt"||k==="chiyu")?200:40,   // the BT260's wires leave its left edge, so it gets room
     hubW=hubIds.reduce((a,k,i)=>a+devs[k].w+(i?hubGap(k):0),0);
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
   let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
