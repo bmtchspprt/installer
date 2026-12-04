@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 308 258" width="420" height="352" font-family="system-ui,Arial" role="img" aria-label="Chiyu BF-430 converter"><defs>
+  <linearGradient id="gRed" x1="0" x2="1"><stop offset="0" stop-color="#9e1414"/><stop offset=".35" stop-color="#e53935"/><stop offset=".6" stop-color="#d32f2f"/><stop offset="1" stop-color="#8e1212"/></linearGradient>
+  <linearGradient id="gSteel" x1="0" x2="1"><stop offset="0" stop-color="#8d949b"/><stop offset=".4" stop-color="#eef1f4"/><stop offset=".7" stop-color="#c3c8cd"/><stop offset="1" stop-color="#7d848b"/></linearGradient>
+  <linearGradient id="gRedV" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#9e1414"/><stop offset=".35" stop-color="#e53935"/><stop offset=".6" stop-color="#d32f2f"/><stop offset="1" stop-color="#8e1212"/></linearGradient>
+  <linearGradient id="gPipe" x1="0" x2="1"><stop offset="0" stop-color="#2f6fb3"/><stop offset=".45" stop-color="#8fc3ea"/><stop offset=".75" stop-color="#5b9bd5"/><stop offset="1" stop-color="#2c5f99"/></linearGradient>
+  <linearGradient id="gFrame" x1="0" x2="1"><stop offset="0" stop-color="#9aa0a6"/><stop offset="1" stop-color="#868c92"/></linearGradient>
+  <linearGradient id="gFace" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#2c4f8f"/><stop offset="1" stop-color="#1b3466"/></linearGradient>
+  <linearGradient id="gAlu" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#d6dade"/><stop offset="1" stop-color="#a9afb5"/></linearGradient>
+  <linearGradient id="gFlange" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#e9ecef"/><stop offset="1" stop-color="#b9bfc5"/></linearGradient>
+</defs><rect x="40" y="6" width="254" height="204" rx="6" fill="#151515" stroke="#000" stroke-width="2"/>
+    <rect x="52" y="206" width="230" height="34" rx="3" fill="#151515"/>
+    <circle cx="74" cy="224" r="8" fill="#fff"/><circle cx="262" cy="224" r="8" fill="#fff"/>
+    <rect x="292" y="70" width="8" height="34" fill="#222"/><rect x="292" y="132" width="8" height="34" fill="#bbb"/>
+    <rect x="34" y="62" width="10" height="46" rx="3" fill="#8f979e"/>
+    <text x="58" y="30" font-size="10" font-weight="700" fill="#c9a23a">232</text><text x="58" y="44" font-size="10" font-weight="700" fill="#c9a23a">485</text>
+    <text x="56" y="92" font-size="10" font-weight="700" fill="#c9a23a">RS232</text>
+    <circle cx="188" cy="28" r="6" fill="#7fbf7f"/><circle cx="206" cy="28" r="6" fill="#b3261e"/>
+    <text x="178" y="32" text-anchor="end" font-size="9" font-weight="700" fill="#c9a23a">TRANS</text><text x="218" y="32" font-size="9" font-weight="700" fill="#c9a23a">POWER</text>
+    <text x="286" y="84" text-anchor="end" font-size="9" font-weight="700" fill="#c9a23a">DC9~30V</text>
+    <text x="174" y="116" text-anchor="middle" font-size="34" font-weight="900" fill="#c9a23a">BF-430</text>
+    <text x="174" y="134" text-anchor="middle" font-size="9.5" font-weight="700" fill="#c9a23a">TCP/IP-RS232/485 Converter</text>
+    <text x="286" y="152" text-anchor="end" font-size="9" font-weight="700" fill="#c9a23a">RJ45 · to router</text>
+    <circle cx="256" cy="178" r="5" fill="#b3261e"/><circle cx="274" cy="178" r="5" fill="#b3261e"/>
+    <text x="286" y="194" text-anchor="end" font-size="8" fill="#c9a23a">100M LINK</text>
+    <rect x="2" y="140" width="40" height="94" rx="3" fill="#3f7a4a" stroke="#1f4a28"/><circle cx="24" cy="152" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,155 l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="156" font-size="11" font-weight="800" fill="#c9a23a">9~30V +</text><circle cx="24" cy="174" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,177 l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="178" font-size="11" font-weight="800" fill="#c9a23a">9~30V −</text><circle cx="24" cy="196" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,199 l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="200" font-size="11" font-weight="800" fill="#c9a23a">485 +</text><circle cx="24" cy="218" r="8" fill="#d9d4c7" stroke="#555"/><path d="M19,221 l10,-6" stroke="#555" stroke-width="1.6"/>
+        <text x="50" y="222" font-size="11" font-weight="800" fill="#c9a23a">485 −</text></svg>
