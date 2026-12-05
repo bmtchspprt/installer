@@ -1,4 +1,4 @@
-<!-- Version 55 — BST Installer App -->
+<!-- Version 56 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "55"
+  APP_VERSION: "56"
 };
 
 /* =========================================================
@@ -446,8 +446,9 @@ const PRODUCTS = [
   {sku:"bintrac",     name:"BinTrac", variant:"Bin", family:"bintrac", proto:null, group:"sensors", icon:"loadcell", part:"bintrac-mount"},
   {sku:"smartbob",    name:"SmartBob",variant:"Modbus", family:"smartbob",proto:"modbus", group:"sensors", icon:"bob", part:"smartbob"},
   {sku:"smartbob_420",name:"SmartBob",variant:"4-20 mA",family:"smartbob",proto:"analog", group:"sensors", icon:"bob", part:"smartbob"},
-  {sku:"ltx_cell",    name:"LTX", variant:"Cellular", family:"ltx", net:"cellular", group:"gateway", icon:"ltxcell", part:"ltx"},
-  {sku:"ltx_eth",     name:"LTX", variant:"Ethernet", family:"ltx", net:"ethernet", group:"gateway", icon:"ltxeth", part:"ltx"},
+  {sku:"ltx_cell",    name:"GTX", variant:"Base · Cellular", family:"ltx", net:"cellular", group:"gateway", icon:"ltxcell", part:"ltx"},
+  {sku:"ltx_eth",     name:"GTX", variant:"Base · Ethernet", family:"ltx", net:"ethernet", group:"gateway", icon:"ltxeth", part:"ltx"},
+  {sku:"ltx_remote",  name:"LTX", variant:"Remote · LoRa", family:"ltx", net:"lora", group:"gateway", icon:"ltxcell", part:"ltx"},
   {sku:"c100",        name:"C-100", variant:"BinMaster", family:"c100", group:"gateway", icon:"display"},
   {sku:"bintrac_ind", name:"BT260", variant:"BinTrac", family:"bintrac_ind", group:"gateway", icon:"display", part:"bintrac-bt260-front"},
   {sku:"tc100",       name:"TC-100", variant:"Junction", family:"tc100", group:"accessories", icon:"terminal", part:"tc-100"},
@@ -836,7 +837,7 @@ function rOrder(){
       <div class="pl">${one?f.name:PROTO_LABEL[proto]}</div>
       <div class="qty"><button data-dec="${k}" aria-label="fewer ${f.name} ${PROTO_LABEL[proto]||""}">−</button><b>${q(k)}</b><button data-inc="${k}" aria-label="more ${f.name} ${PROTO_LABEL[proto]||""}">+</button></div>
     </div>`).join("")}</div>`}
-  <div class="grouphdr">Gateway & display</div>${tilesFor("gateway")}
+  <div class="grouphdr">Gateway & display</div>${tilesFor("gateway")}${unitAsk()}
   <div class="grouphdr">Power & accessories</div>${tilesFor("accessories")}`;
 }
 
@@ -884,7 +885,11 @@ function rConfirm(){
   const items=PRODUCTS.filter(p=>q(p.sku));
   const cu=commsUsed(), nu=netUsed(), warn=[];
   if(!S.sensors.length) warn.push("No sensors on the order.");
-  if(!has("ltx") && !has("c100")) warn.push("No LTX or C-100 display on the order.");
+  if(!has("ltx") && !has("c100")) warn.push("No GTX or C-100 display on the order.");
+  if(q("ltx_remote") && !(q("ltx_cell")+q("ltx_eth"))) warn.push("LTX remotes send by LoRa to a GTX base, and there's no GTX on this order.");
+  if(q("ltx_cell")+q("ltx_eth")>1) warn.push("One GTX base per system. Extra units are usually LTX remotes.");
+  if(units().length>1){ const n=directSensors().length, t=unitCounts().reduce((a,b)=>a+b,0); if(t!==n) warn.push(`${t} of ${n} sensors are assigned to a GTX or LTX. ${t<n?"The rest are drawn on the GTX.":"That's more than the order has."}`); }
+  if(units().length>1 && q("psdc")<units().length) warn.push(`Each GTX and LTX needs 24V power. ${q("psdc")} PSDC for ${units().length} units: the others are marked "24V power".`);
   if(!has("psdc") && S.sensors.some(z=>z.sku!=="bintrac")) warn.push("No PSDC power supply — you'll need your own 24 VDC supply.");
   if(has("bintrac") && q("bintrac_sum")!==q("bintrac")) warn.push(`Each BinTrac bin needs its own SSB-100 summing box: ${q("bintrac")} bin${q("bintrac")>1?"s":""}, ${q("bintrac_sum")} SSB-100.`);
   if(has("bintrac") && !has("bintrac_ind")) warn.push("BinTrac bins need a BT260 indicator.");
@@ -1196,7 +1201,7 @@ function connections(){
     wires:[Wr("L","Line (hot)","L","L","black","ac"),Wr("N","Neutral","N","N","white","ac")],
     note:"Power OFF and locked out before wiring. Follow local electrical code."});
   // The LTX always gets the power. A TC-100 only organizes sensor wires: it takes its sensor power from the LTX.
-  if(psdc && ltx) C.push({id:"ps_ltx",title:"PSDC to LTX",from:"PSDC",fromDev:"psdc",to:"LTX-100",toDev:"ltx",
+  if(psdc && ltx) C.push({id:"ps_ltx",title:`PSDC to ${unitLabel()}`,from:"PSDC",fromDev:"psdc",to:"LTX-100",toDev:"ltx",
     wires:[Wr("pV","+V","pwr0","DC In",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pwr1","GND",cab("psdc","gnd"),"gnd")],
     note:"Power goes to the LTX first (Power: DC In / GND)."});
   else if(psdc && tc) C.push({id:"ps_tc",title:"PSDC to TC-100",from:"PSDC",fromDev:"psdc",to:"TC-100",toDev:"tc",
@@ -1206,7 +1211,7 @@ function connections(){
   if(tc && ltx && anyModbus){
     const roles=["pwr","gnd","rs_a","rs_b"];
     const to={pwr:["r1_0","RS-485 1 DC Out"],gnd:["r1_3","RS-485 1 GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
-    C.push({id:"tc_ltx",title:tcCount()>1?"TC-100 #1 to LTX":"TC-100 to LTX",from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",
+    C.push({id:"tc_ltx",title:tcCount()>1?`TC-100 #1 to ${unitLabel()}`:`TC-100 to ${unitLabel()}`,from:"TC-100",fromDev:"tc",to:"LTX-100",toDev:"ltx",
       wires:roles.map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",to[r][0],to[r][1],cab("ltx",r),r),{as:BANK_SHORT[BANK_OF[r]]})),
       note:"The TC-100 gathers the sensor wires onto one cable to LTX RS-485 1: A+ and B− for data, and the sensors' power from the LTX's RS-485 1 DC Out / GND."});
     if(cab("ltx","shld")) C[C.length-1].wires.push(Wr("shld","Shield splice","r1_4","RS-485 1 SHLD",cab("ltx","shld"),"shld"));
@@ -1221,7 +1226,7 @@ function connections(){
   }
   // C50-L connects directly to the LTX (RS-485 1); C50-R connects directly to the C-100 (EX-485)
   const C50N=" Daisy-chain only (no branches or splits), 4,000 ft max. Do NOT connect the shield to earth. TERM switch (S2): IN if this C-50 is at the end of the cable, otherwise OUT. Set a different address (1–5) on each C-50 with DIP switch S1.";
-  if(q("c50l")){ if(ltx) C.push({id:"c50",title:"C50-L to LTX (RS-485 1)",from:"C50-L",fromDev:"c50",to:"LTX-100",toDev:"ltx",
+  if(q("c50l")){ if(ltx) C.push({id:"c50",title:`C50-L to ${unitLabel()} (RS-485 1)`,from:"C50-L",fromDev:"c50",to:"LTX-100",toDev:"ltx",
       wires:[Wr("ex+","EX-485 +","r1_2","RS-485 1 A+",S.mywire.rs_a||"","rs_a"),Wr("ex-","EX-485 −","r1_1","RS-485 1 B−",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr("exsh","EX-485 SH","r1_4","RS-485 1 SHLD",S.mywire.shld,"shld")]:[]),
       note:"C50-L CN7 EX-485 + − SH to LTX RS-485 1 (A+, B−, SHLD)."+(tc?" It shares RS-485 1 with the TC-100.":"")+(q("c50l")>1?` Daisy-chain the other ${q("c50l")-1} C50-L(s) from this one on EX-485 (+ − SH).`:"")+C50N});
@@ -1246,7 +1251,7 @@ function connections(){
     wires:[Wr("p+","+12 (white)","pwr+","12V IN +","white","ps17p"),Wr("p-","−12 (black)","pwr-","12V IN −","black","ps17m")],
     note:"PS-17 12 VDC to the BT260 12V IN: white +12 to +, black −12 to −. The BT260 powers the SSB-100s and load cells."});
   else if(bt) C.push({id:"ps17_bt",title:"BT260 power",from:"12 VDC supply",fromDev:null,to:"BT260",toDev:"bt",tbd:true,wires:[],note:"Power the BT260 from a 12 VDC supply (PS-17) on 12V IN + −."});
-  if(bt && ltx) C.push({id:"bt_ltx",title:"BT260 to LTX",from:"BT260",fromDev:"bt",to:"LTX-100",toDev:"ltx",
+  if(bt && ltx) C.push({id:"bt_ltx",title:`BT260 to ${unitLabel()}`,from:"BT260",fromDev:"bt",to:"LTX-100",toDev:"ltx",
     wires:[Wr("cout+","+COM OUT","bt_rxp","BinTrac card Rx+",S.mywire.rs_a||"","rs_a"),Wr("cout-","−COM OUT","bt_rxm","BinTrac card Rx−",S.mywire.rs_b||"","rs_b")],
     note:"BT260 COM OUT (lower left on the back) to the BinTrac card in the LTX."});
   const gwC100=ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob");
@@ -1329,7 +1334,7 @@ function connections(){
   // gateway: the LTX's RS-485 port joins the SB-485 network at the C-100 (CN7), per the BinMaster drawing
   if(gwC100){
     const pt="r2", n="2";   // a C-100 always lands on LTX RS-485 2
-    C.push({id:"gw",title:"LTX to C-100 (SB-485)",from:"LTX-100",fromDev:"ltx",to:"C-100",toDev:"c100",
+    C.push({id:"gw",title:`${unitLabel()} to C-100 (SB-485)`,from:"LTX-100",fromDev:"ltx",to:"C-100",toDev:"c100",
       wires:[Wr(pt+"_2",`RS-485 ${n} A+`,"sb+","CN7 SB-485 +",S.mywire.rs_a||"","rs_a"),Wr(pt+"_1",`RS-485 ${n} B−`,"sb-","CN7 SB-485 –",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr(pt+"_4",`RS-485 ${n} SHLD`,"sbsh","CN7 SB-485 SH",S.mywire.shld,"shld")]:[]),
       note:`Gateway RS485 port (LTX RS-485 ${n}: A+ to CN7 +, B− to CN7 –) joins the SB-485 network at the C-100.`});
@@ -1546,7 +1551,7 @@ function devLTX(model){
     <rect x="26" y="226" width="26" height="24" rx="2" fill="#1d1d1d" stroke="#888"/><circle cx="39" cy="238" r="5" fill="#444"/>
     <text x="58" y="236" font-size="6.5" fill="#fff">Power</text><text x="58" y="245" font-size="6.5" fill="#fff">(9V–30V)</text>
     <rect x="120" y="226" width="40" height="34" rx="2" fill="#d9dcdf" stroke="#555"/><rect x="128" y="234" width="24" height="18" fill="#222"/>
-    <text x="${W-18}" y="258" text-anchor="end" font-size="22" fill="#fff">LTX-100</text>`;
+    <text x="${W-18}" y="258" text-anchor="end" font-size="22" fill="#fff">${unitLabel()}</text>`;
   return {w:W,h:276,b,pos};
 }
 function devNCR(model){
@@ -1825,12 +1830,95 @@ function standalone(dev, T){
 }
 
 /* the whole system, built from the same device drawings: sensors on top, TC-100, PSDC, LTX at the bottom */
+
+/* ---------- GTX base and LTX remotes ----------
+   GTX = the base gateway: Cellular or Ethernet to the cloud, takes LoRa from the remotes. LTX = a remote, sends by LoRa to the GTX.
+   Same hardware and drawing. The installer says how many sensors feed each unit (in order: GTX first, then LTX #1, #2…).
+   C-100, BT260, C50-L and TC-100s can sit on any unit. PSDCs are handed out GTX first; a unit without one gets a "24V power" tag. */
+let CTX=null;    // set while drawing one unit's part of the System Diagram
+const unitLabel = () => CTX ? CTX.label : (q("ltx_cell")+q("ltx_eth")>0 ? "GTX" : "LTX");
+function units(){ const g=q("ltx_cell")+q("ltx_eth"), r=q("ltx_remote"), u=[];
+  if(g) u.push({id:"gtx",name:"GTX",full:`GTX · Base (${q("ltx_cell")?"Cellular":"Ethernet"})`,sku:q("ltx_cell")?"ltx_cell":"ltx_eth"});
+  for(let i=0;i<r;i++) u.push({id:"ltx"+(i+1),name:r>1?`LTX #${i+1}`:"LTX",full:`${r>1?`LTX #${i+1}`:"LTX"} · Remote (LoRa)`,sku:"ltx_remote"});
+  return u; }
+const directSensors = () => S.sensors.filter(s=>!isBT(s) && !(s.sku==="smartbob"&&has("c100")));
+const ATTACH=[["tc100","TC-100"],["c100","C-100"],["bintrac_ind","BT260"],["c50l","C50-L"]];
+const attachOf = k => { const u=units(); S.attach=S.attach||{}; return u.find(x=>x.id===S.attach[k]) ? S.attach[k] : (u[0]||{}).id; };
+function unitCounts(){ const u=units(), n=directSensors().length; S.unitN=S.unitN||{};
+  if(u.length<=1) return u.map(()=>n);
+  const c=u.map(x=>Math.max(0,+S.unitN[x.id]||0)); return c; }
+function unitAsk(){
+  const u=units(); if(u.length<2) return "";
+  const n=directSensors().length, c=unitCounts(), tot=c.reduce((a,b)=>a+b,0);
+  const row=(x,i)=>`<div class="btrow on" style="margin-top:6px"><span class="btg"><span class="btl">${x.full}</span></span>
+      <span class="btg" style="margin-left:auto"><span class="btl" style="font-weight:600">Sensors feeding it</span>
+      <input class="btin" type="number" inputmode="numeric" min="0" max="99" value="${c[i]||""}" placeholder="0" data-unit="${x.id}" aria-label="How many sensors will feed into ${x.name}?"></span></div>`;
+  const pick=([k,nm])=>has(k)?`<label class="btg" style="margin:6px 8px 0 0">${nm} connects to
+      <select data-attach="${k}" style="font:inherit;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line)">${u.map(x=>`<option value="${x.id}" ${attachOf(k)===x.id?"selected":""}>${x.name}</option>`).join("")}</select></label>`:"";
+  return `<div class="grouphdr">How many sensors will feed into each device?</div>
+    ${u.map(row).join("")}
+    <p class="muted" style="margin:6px 2px 0;font-size:13px">${tot===n?`All ${n} sensors assigned.`:`${tot} of ${n} sensors assigned.${tot<n?" The rest go on the GTX.":""}`} Sensors are assigned in order (Bin 1, Bin 2…).</p>
+    <div style="display:flex;flex-wrap:wrap;font-size:13px">${ATTACH.map(pick).join("")}</div>`;
+}
+/* run fn with the order narrowed to one unit */
+function withUnit(ui,fn){
+  const u=units(), x=u[ui], c=unitCounts(), D=directSensors();
+  let start=0; for(let i=0;i<ui;i++) start+=c[i];
+  let mine=D.slice(start,start+c[ui]);
+  if(ui===0){ const tot=c.reduce((a,b)=>a+b,0); mine=mine.concat(D.slice(tot)); }   // unassigned sensors stay on the GTX
+  const here=k=>attachOf(k)===x.id;
+  if(here("c100")) mine=mine.concat(S.sensors.filter(s=>s.sku==="smartbob"&&has("c100")));
+  if(here("bintrac_ind")) mine=mine.concat(S.sensors.filter(isBT));
+  mine=S.sensors.filter(s=>mine.includes(s));
+  const q0=S.qty, s0=S.sensors, Q={};
+  mine.forEach(z=>Q[z.sku]=(Q[z.sku]||0)+1);
+  Q[x.sku==="ltx_remote"?"ltx_cell":x.sku]=1;
+  if(q0.psdc && ui<q0.psdc) Q.psdc=1; else Q.psdc=1;
+  if(here("tc100")&&q0.tc100) Q.tc100=q0.tc100;
+  if(here("c100")&&q0.c100){ Q.c100=q0.c100; if(q0.c50r) Q.c50r=q0.c50r; }
+  if(here("bintrac_ind")&&q0.bintrac_ind){ Q.bintrac_ind=q0.bintrac_ind; ["ps17","bintrac_sum"].forEach(k=>{ if(q0[k]) Q[k]=q0[k]; }); }
+  if(here("c50l")&&q0.c50l) Q.c50l=q0.c50l;
+  const ctx0=CTX; CTX={label:x.name, tag:!(q0.psdc && ui<q0.psdc), unit:x};
+  S.qty=Q; S.sensors=mine;
+  try{ return fn(x,mine); } finally { S.qty=q0; S.sensors=s0; CTX=ctx0; }
+}
+/* the System Diagram: one panel per unit when there are remotes, LoRa links up to the GTX */
 function systemDevSVG(forReport=false){
+  const u=units();
+  if(u.length<2){ if(u.length===1 && !q("psdc")){ const c0=CTX; CTX={label:u[0].name,tag:true,unit:u[0]}; const q0=S.qty; S.qty=Object.assign({},q0,{psdc:1});
+      try{ return systemDevSVG1(forReport); } finally{ S.qty=q0; CTX=c0; } }
+    return systemDevSVG1(forReport); }
+  const parts=u.map((x,i)=>withUnit(i,(xx,mine)=>({x:xx,n:mine.length,svg:systemDevSVG1(forReport)})));
+  const dims=parts.map(p=>{ const m=/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(p.svg); return [+m[1],+m[2]]; });
+  const W=Math.max(...dims.map(d=>d[0]))+120, HB=70; let y=10, body="";
+  const gy=[];
+  parts.forEach((p,i)=>{ const [w,h]=dims[i], x0=(W-120-w)/2;
+    gy.push(y);
+    const g=i===0;
+    body+=`<rect x="6" y="${y}" width="${W-12}" height="${h+HB+10}" rx="16" fill="${g?"#fff7ee":"#f3f6fa"}" stroke="${g?"#f28c1b":"#9fb0c4"}" stroke-width="3"/>
+      <text x="28" y="${y+42}" font-size="30" font-weight="900" fill="#14202e">${esc(p.x.full)}</text>
+      <text x="${W-120}" y="${y+42}" text-anchor="end" font-size="20" font-weight="700" fill="#3a4a5c">${g?"☁ Delivers data to BinCloud":"📶 Sends to the GTX by LoRa"} · ${p.n} sensor${p.n===1?"":"s"}</text>
+      <svg x="${x0}" y="${y+HB}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${p.svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,"")}</svg>`;
+    y+=h+HB+40; });
+  // LoRa links: dashed, from each remote panel up the right margin to the GTX panel
+  const lx=W-60;
+  parts.forEach((p,i)=>{ if(!i) return; const off=i*14;
+    body+=`<path d="M${W-12},${gy[i]+36} H${lx+off} V${gy[0]+36} H${W-12}" fill="none" stroke="#1f5fd6" stroke-width="4" stroke-dasharray="12 8"/>
+      <text transform="translate(${lx+off-8},${(gy[0]+gy[i])/2+60}) rotate(-90)" text-anchor="middle" font-size="18" font-weight="800" fill="#1f5fd6">LoRa</text>`; });
+  return `<svg viewBox="0 0 ${W} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" style="width:100%;height:auto;display:block">${body}</svg>`;
+}
+/* a 24 VDC feed with no PSDC on the order */
+function devPwrTag(){ const W=150,H=96;
+  return {w:W,h:H,pos:{mV:[52,22,-1],pV:[98,22,-1]},b:`<rect x="4" y="12" width="${W-8}" height="${H-20}" rx="10" fill="#fff" stroke="#14202e" stroke-width="2.5" stroke-dasharray="7 5"/>
+    <circle cx="52" cy="22" r="7" fill="#fff" stroke="#14202e" stroke-width="1.6"/><circle cx="98" cy="22" r="7" fill="#fff" stroke="#14202e" stroke-width="1.6"/>
+    <text x="52" y="46" text-anchor="middle" font-size="13" font-weight="900">−</text><text x="98" y="46" text-anchor="middle" font-size="13" font-weight="900">+</text>
+    <text x="${W/2}" y="70" text-anchor="middle" font-size="17" font-weight="900" fill="#14202e">24V power</text>`}; }
+function systemDevSVG1(forReport=false){
   const C=connections(), tc=has("tc100"), ltx=has("ltx"), psdc=has("psdc"), LANE=30, gap=14;
   const sens=S.sensors.filter(s=>C.find(c=>c.id===s.id));
   const devs={}, place={}; let y=10;
   sens.forEach(s=>devs[s.id]=sensorDev(s));
-  if(tc) for(let i=0;i<tcCount();i++) devs[tcId(i)]=devTC(tcCount()>1?i+1:0); if(psdc) devs.psdc=devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
+  if(tc) for(let i=0;i<tcCount();i++) devs[tcId(i)]=devTC(tcCount()>1?i+1:0); if(psdc) devs.psdc=(CTX&&CTX.tag)?devPwrTag():devPSDC(); if(ltx) devs.ltx=scaleDev(devLTX(ltxModel()),1.2);
   const c100=has("c100"); if(c100) devs.c100=devC100(); if(q("c50l")&&has("ltx")) devs.c50=devC50("C50-L"); if(q("c50r")&&c100) devs.c50r=devC50("C50-R");
   if(has("bintrac_ind")) devs.bt=scaleDev(devBT260(),0.8);
   if(has("ps17")) devs.ps17=devPS17();
@@ -2994,6 +3082,9 @@ function bind(){
     const k=el.dataset.tile; if(!q(k)) setQty(k,1);
   });
   // BinTrac boxes: the totals follow each keystroke; the rest of the screen updates when the box is left
+  W.querySelectorAll("[data-unit]").forEach(el=>{ el.onfocus=()=>el.select(); el.onkeydown=e=>{ if(e.key==="Enter") el.blur(); };
+    el.onchange=()=>{ S.unitN=S.unitN||{}; S.unitN[el.dataset.unit]=Math.max(0,Math.min(99,parseInt(el.value,10)||0)); save(); track("unit_sensors",{unit:el.dataset.unit,n:S.unitN[el.dataset.unit]}); render(); }; });
+  W.querySelectorAll("[data-attach]").forEach(el=>el.onchange=()=>{ S.attach=S.attach||{}; S.attach[el.dataset.attach]=el.value; save(); render(); });
   W.querySelectorAll("[data-bt]").forEach(el=>{
     const read=()=>{ const v=parseInt(el.value,10); return isNaN(v)?null:v; };
     el.oninput=()=>{ const v=read(), n=el.dataset.bt==="bins"?Math.max(0,Math.min(99,v||0)):q("bintrac"), L=el.dataset.bt==="legs"?Math.max(1,Math.min(8,v||1)):btLegs();
