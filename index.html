@@ -1,4 +1,4 @@
-<!-- Version 57 — BST Installer App -->
+<!-- Version 60 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "57"
+  APP_VERSION: "60"
 };
 
 /* =========================================================
@@ -446,9 +446,8 @@ const PRODUCTS = [
   {sku:"bintrac",     name:"BinTrac", variant:"Bin", family:"bintrac", proto:null, group:"sensors", icon:"loadcell", part:"bintrac-mount"},
   {sku:"smartbob",    name:"SmartBob",variant:"Modbus", family:"smartbob",proto:"modbus", group:"sensors", icon:"bob", part:"smartbob"},
   {sku:"smartbob_420",name:"SmartBob",variant:"4-20 mA",family:"smartbob",proto:"analog", group:"sensors", icon:"bob", part:"smartbob"},
-  {sku:"ltx_cell",    name:"GTX", variant:"Base · Cellular", family:"ltx", net:"cellular", group:"gateway", icon:"ltxcell", part:"ltx"},
-  {sku:"ltx_eth",     name:"GTX", variant:"Base · Ethernet", family:"ltx", net:"ethernet", group:"gateway", icon:"ltxeth", part:"ltx"},
-  {sku:"ltx_remote",  name:"LTX", variant:"Remote · LoRa", family:"ltx", net:"lora", group:"gateway", icon:"ltxcell", part:"ltx"},
+  {sku:"ltx_remote",  name:"LTX-Remote", variant:"LoRa to the GTX", family:"ltx", net:"lora", group:"gateway", icon:"ltxcell", part:"ltx"},
+  {sku:"ltx_cell",    name:"GTX-Base", variant:"Gateway to BinCloud", family:"ltx", net:"gtx", group:"gateway", icon:"ltxcell", part:"ltx"},
   {sku:"c100",        name:"C-100", variant:"BinMaster", family:"c100", group:"gateway", icon:"display"},
   {sku:"bintrac_ind", name:"BT260", variant:"BinTrac", family:"bintrac_ind", group:"gateway", icon:"display", part:"bintrac-bt260-front"},
   {sku:"tc100",       name:"TC-100", variant:"Junction", family:"tc100", group:"accessories", icon:"terminal", part:"tc-100"},
@@ -553,6 +552,7 @@ function load(){ try{ const o=Object.assign(fresh(), JSON.parse(localStorage.get
     (o.sensors||[]).forEach(sn=>(sn.wires||[]).forEach(w=>{ if(w.purpose==="rs_a") w.color=o.mywire.rs_a; if(w.purpose==="rs_b") w.color=o.mywire.rs_b; }));
     o.mywireV2=true; }
   o.cables=o.cables||{}; Object.keys(STD_CABLES).forEach(k=>{ o.cables[k]=o.cables[k]||{}; Object.entries(STD_CABLES[k]).forEach(([r,c])=>{ if(!o.cables[k][r]) o.cables[k][r]=c; }); });
+  if(o.qty&&o.qty.ltx_eth){ o.qty.ltx_cell=(o.qty.ltx_cell||0)+o.qty.ltx_eth; delete o.qty.ltx_eth; }
   if(o.qty&&o.qty.c50){ const n=o.qty.c50; delete o.qty.c50; o.qty[(o.qty.c100&&!o.qty.ltx_cell&&!o.qty.ltx_eth)?"c50r":"c50l"]=n; }
   o.log=o.log||[]; return o; }catch(e){ return fresh(); } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
@@ -896,7 +896,6 @@ function rConfirm(){
   if(q("c50l") && !has("ltx")) warn.push("C50-L connects directly to an LTX, and there's no LTX on this order. Did you mean C50-R?");
   if(q("c50r") && !has("c100")) warn.push("C50-R connects directly to a C-100, and there's no C-100 on this order. Did you mean C50-L?");
   if(has("bintrac_ind") && !has("ps17")) warn.push("The BT260 is powered by a PS-17 (12 VDC). None on the order.");
-  if(nu.length>1) warn.push("Both LTX Cellular and LTX Ethernet are on the order.");
   return `
   <h2>Your order</h2>
   <p class="sub">Check this against the packing list.</p>
@@ -906,7 +905,7 @@ function rConfirm(){
   <div class="card"><div class="chips">
     ${cu.map(c=>`<span class="chip acc">${PROTO_LABEL[c]}</span>`).join("")}
     ${has("bintrac")||has("bintrac_ind")||has("bintrac_sum")?`<span class="chip acc">BinTrac</span>`:""}${has("smartbob")?`<span class="chip acc">SmartBob</span>`:""}
-    ${nu.map(n=>`<span class="chip acc">LTX ${n==="cellular"?"Cellular":"Ethernet"}</span>`).join("")}
+    ${q("ltx_cell")?`<span class="chip acc">GTX-Base</span>`:""}${q("ltx_remote")?`<span class="chip acc">LTX-Remote ×${q("ltx_remote")}</span>`:""}
     <span class="chip">${has("tc100")?"TC-100 junction":"No TC-100"}</span>
   </div></div>
   ${warn.map(w=>`<div class="callout warn">${w}</div>`).join("")}
@@ -1832,7 +1831,7 @@ function standalone(dev, T){
 /* the whole system, built from the same device drawings: sensors on top, TC-100, PSDC, LTX at the bottom */
 
 /* ---------- GTX base and LTX remotes ----------
-   GTX = the base gateway: Cellular or Ethernet to the cloud, takes LoRa from the remotes. LTX = a remote, sends by LoRa to the GTX.
+   GTX = the base gateway to the cloud, takes LoRa from the remotes. LTX = a remote, sends by LoRa to the GTX.
    Same hardware and drawing. The installer says how many sensors feed each unit (in order: GTX first, then LTX #1, #2…).
    C-100, BT260, C50-L and TC-100s can sit on any unit. PSDCs are handed out GTX first; a unit without one gets a "24V power" tag. */
 let CTX=null;    // set while drawing one unit's part of the System Diagram
@@ -1840,9 +1839,8 @@ const unitLabel = () => CTX ? CTX.label : (q("ltx_cell")+q("ltx_eth")>0 ? "GTX" 
 function units(){ const g=q("ltx_cell")+q("ltx_eth"), u=[];
   // one GTX per system: extra GTX units are drawn as remotes. A lone LTX is the system's GTX.
   let r=q("ltx_remote")+Math.max(0,g-1);
-  if(g) u.push({id:"gtx",name:"GTX",full:`GTX · Base (${q("ltx_cell")?"Cellular":"Ethernet"})`,sku:q("ltx_cell")?"ltx_cell":"ltx_eth"});
-  else if(r===1){ r=0; u.push({id:"gtx",name:"GTX",full:"GTX · Base",sku:"ltx_cell"}); }
-  for(let i=0;i<r;i++) u.push({id:"ltx"+(i+1),name:r>1?`LTX #${i+1}`:"LTX",full:`${r>1?`LTX #${i+1}`:"LTX"} · Remote (LoRa)`,sku:"ltx_remote"});
+  if(g || r===1){ if(!g) r=0; u.push({id:"gtx",name:"GTX",full:"GTX-Base",sku:"ltx_cell"}); }
+  for(let i=0;i<r;i++) u.push({id:"ltx"+(i+1),name:r>1?`LTX #${i+1}`:"LTX",full:`LTX-Remote${r>1?` #${i+1}`:""}`,sku:"ltx_remote"});
   return u; }
 const directSensors = () => S.sensors.filter(s=>!isBT(s) && !(s.sku==="smartbob"&&has("c100")));
 const ATTACH=[["tc100","TC-100"],["c100","C-100"],["bintrac_ind","BT260"],["c50l","C50-L"]];
@@ -1946,6 +1944,9 @@ function systemDevSVG1(forReport=false){
   C.forEach(c=>{ const ws=c.wires.filter(w=>w.purpose!=="ac"); if(ws.length) ((hub && (!c.sensor || c.toDev==="c100" || (c.daisy && !c.binChain && !c.sensChain))) ? W2 : W1).push({c,ws}); });
   const band1=y+86; y=band1+W1.length*LANE+70;
   if(ltx) place.ltx=[(Wd-devs.ltx.w)/2,0];
+  // PSDC goes in the LTX row, just left of its Power terminals, when the LTX is all it feeds (then nothing has to cross)
+  const psSide = ltx && psdc && devs.psdc && devs.ltx.pos.pwr0 && !C.some(c=>c.fromDev==="psdc" && c.toDev && !["ltx","psdc"].includes(c.toDev) && c.wires.length);
+  if(psSide && place.ltx[0] < devs.psdc.w+70){ place.ltx[0]=devs.psdc.w+70; Wd=Math.max(Wd,place.ltx[0]+devs.ltx.w+20); }
   if(hub){ if(typeof hubPlaced!=="undefined"&&hubPlaced) hubIds.forEach(k=>place[k][1]=y);
     else {
       // cables from the sensors that run on past the hub row (e.g. straight to the LTX) must not cross a device
@@ -1963,7 +1964,7 @@ function systemDevSVG1(forReport=false){
   const band2=y+86; if(hub){ y=band2+W2.length*LANE+70; }
   // PSDC sits in its own row, over a stretch of the LTX that no wire drops into
   const P2={};
-  const pRow=[...(psdc?["psdc"]:[]),...(devs.ps17?["ps17"]:[])];
+  const pRow=[...(psdc&&!psSide?["psdc"]:[]),...(devs.ps17?["ps17"]:[])];
   if(pRow.length){ const used=[];
     if(ltx) C.forEach(c=>c.wires.forEach(w=>{ if(c.toDev==="ltx"&&devs.ltx.pos[w.tk]) used.push(place.ltx[0]+devs.ltx.pos[w.tk][0]); }));
     let right=Wd-10;
@@ -1971,7 +1972,10 @@ function systemDevSVG1(forReport=false){
       while(px>10 && used.some(u=>u>px-12 && u<px+devs[k].w+12)) px-=10;
       place[k]=[px,y]; right=px-30; });
     y+=Math.max(...pRow.map(k=>devs[k].h))+44; }
-  if(ltx){ place.ltx[1]=y; y+=devs.ltx.h; }
+  if(ltx){ place.ltx[1]=y;
+    if(psSide){ place.psdc=[place.ltx[0]-devs.psdc.w-50, y+devs.ltx.pos.pwr0[1]-devs.psdc.pos.pV[1]];
+      y=Math.max(y+devs.ltx.h, place.psdc[1]+devs.psdc.h+40); }
+    else y+=devs.ltx.h; }
   y+=10;
   // terminal positions in system space
   const Pt=(dev,k)=>{ const d=devs[dev], p=d&&d.pos[k], o=place[dev]; return p&&o?[o[0]+p[0],o[1]+p[1],p[2],p[3]||0]:null; };
@@ -2421,7 +2425,7 @@ function walkSlides(){
     pic:prodPic(P[s.sku]),body:`<ul><li>1/3 to 1/2 of the way from the sidewall to the center</li><li>Away from fill streams</li><li>Clear of ladders and braces</li></ul>`}));
   if(has("tc100")) sl.push({k:"Mount",t:"Mount the TC-100",pic:partPic("tc-100"),body:`<ul><li>Where every sensor cable can reach it</li><li>Glands facing down or to the sides</li></ul>`});
   if(has("psdc")) sl.push({k:"Mount",t:"Mount the PSDC",pic:partPic("psdc"),body:`<ul><li>Near the AC supply</li><li>Power OFF and locked out</li></ul>`});
-  if(has("ltx")) sl.push({k:"Mount",t:"Mount the LTX",pic:partPic(ltxPartId()),body:`<ul><li>Antennas pointing up</li>${netUsed().includes("cellular")?"<li>Where it gets a good cellular signal</li>":""}</ul>`});
+  if(has("ltx")) sl.push({k:"Mount",t:"Mount the LTX",pic:partPic(ltxPartId()),body:`<ul><li>Antennas pointing up</li><li>GTX: where it gets a good cell signal, or near the network cable</li><li>LTX: in LoRa line of sight to the GTX</li></ul>`});
   C.filter(c=>c.wires.length).forEach(c=>sl.push({k:"Run & land",t:esc(c.title),pic:connSVG(c),
     body:`<ul>${c.wires.map(w=>`<li>${w.color?sw(w.color)+" ":""}<b>${esc(w.a)}</b> → ${esc(w.b)}</li>`).join("")}</ul>${c.note?`<p class="muted" style="margin:4px 0 0">${esc(c.note)}</p>`:""}`}));
   sl.push({k:"Finish",t:"Power up and verify",pic:"",body:`<ul><li>Power on</li><li>Every sensor reads on the Bluetooth app or BinDisc</li>${has("ltx")?"<li>Readings appear in BinCloud</li>":""}</ul>
