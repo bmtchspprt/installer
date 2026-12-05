@@ -1,4 +1,4 @@
-<!-- Version 56 — BST Installer App -->
+<!-- Version 57 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "56"
+  APP_VERSION: "57"
 };
 
 /* =========================================================
@@ -1837,8 +1837,11 @@ function standalone(dev, T){
    C-100, BT260, C50-L and TC-100s can sit on any unit. PSDCs are handed out GTX first; a unit without one gets a "24V power" tag. */
 let CTX=null;    // set while drawing one unit's part of the System Diagram
 const unitLabel = () => CTX ? CTX.label : (q("ltx_cell")+q("ltx_eth")>0 ? "GTX" : "LTX");
-function units(){ const g=q("ltx_cell")+q("ltx_eth"), r=q("ltx_remote"), u=[];
+function units(){ const g=q("ltx_cell")+q("ltx_eth"), u=[];
+  // one GTX per system: extra GTX units are drawn as remotes. A lone LTX is the system's GTX.
+  let r=q("ltx_remote")+Math.max(0,g-1);
   if(g) u.push({id:"gtx",name:"GTX",full:`GTX · Base (${q("ltx_cell")?"Cellular":"Ethernet"})`,sku:q("ltx_cell")?"ltx_cell":"ltx_eth"});
+  else if(r===1){ r=0; u.push({id:"gtx",name:"GTX",full:"GTX · Base",sku:"ltx_cell"}); }
   for(let i=0;i<r;i++) u.push({id:"ltx"+(i+1),name:r>1?`LTX #${i+1}`:"LTX",full:`${r>1?`LTX #${i+1}`:"LTX"} · Remote (LoRa)`,sku:"ltx_remote"});
   return u; }
 const directSensors = () => S.sensors.filter(s=>!isBT(s) && !(s.sku==="smartbob"&&has("c100")));
