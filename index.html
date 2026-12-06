@@ -1,4 +1,4 @@
-<!-- Version 61 — BST Installer App -->
+<!-- Version 63 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "61"
+  APP_VERSION: "63"
 };
 
 /* =========================================================
@@ -1207,6 +1207,10 @@ function connections(){
     wires:[Wr("pV","+V","o:B1",BANK_NAME.o+" · bottom 1",cab("psdc","pwr"),"pwr",BANK_SHORT.o),
            Wr("mV","−V","g:B1",BANK_NAME.g+" · bottom 1",cab("psdc","gnd"),"gnd",BANK_SHORT.g)],
     note:"No LTX on this order, so the PSDC feeds the TC-100's power banks for the sensors."});
+  if(tc && !ltx && has("c100") && anyModbus) C.push({id:"tc_c100",title:"TC-100 to C-100 (SB-485)",from:"TC-100",fromDev:"tc",to:"C-100",toDev:"c100",
+      wires:["rs_a","rs_b"].map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",r==="rs_a"?"sb+":"sb-",r==="rs_a"?"CN7 SB-485 +":"CN7 SB-485 −",S.mywire[r]||"",r),{as:BANK_SHORT[BANK_OF[r]]}))
+        .concat(S.mywire.shld?[Wr("shld","Shield splice","sbsh","CN7 SB-485 SH",S.mywire.shld,"shld")]:[]),
+      note:"The C-100 reads the sensors straight from the TC-100 on its SB-485 (CN7). Shield to SH, never to earth."});
   if(tc && ltx && anyModbus){
     const roles=["pwr","gnd","rs_a","rs_b"];
     const to={pwr:["r1_0","RS-485 1 DC Out"],gnd:["r1_3","RS-485 1 GND"],rs_a:["r1_2","RS-485 1 A+"],rs_b:["r1_1","RS-485 1 B−"],shld:["r1_4","RS-485 1 SHLD"]};
@@ -1253,7 +1257,7 @@ function connections(){
   if(bt && ltx) C.push({id:"bt_ltx",title:`BT260 to ${unitLabel()}`,from:"BT260",fromDev:"bt",to:"LTX-100",toDev:"ltx",
     wires:[Wr("cout+","+COM OUT","bt_rxp","BinTrac card Rx+",S.mywire.rs_a||"","rs_a"),Wr("cout-","−COM OUT","bt_rxm","BinTrac card Rx−",S.mywire.rs_b||"","rs_b")],
     note:"BT260 COM OUT (lower left on the back) to the BinTrac card in the LTX."});
-  const gwC100=ltx && has("c100") && S.sensors.some(z=>z.sku==="smartbob");
+  const gwC100=ltx && has("c100");   // a C-100 always talks to the GTX/LTX on RS-485 2
   let mi=0, hi=0, ai=0;
   const chainTo=(c,s,prev,roles,why)=>{ c.to=`${P[prev.sku].name} · ${prev.vessel||"#"+(S.sensors.indexOf(prev)+1)}`; c.toDev=prev.id; c.daisy=true; c.sensChain=true;
     c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),sKey(prev,r),sLbl(prev,r),colorOf(s,r),r)); return why; };
@@ -1300,8 +1304,14 @@ function connections(){
           c.wires=roles.map(r=>Wr(sKey(s,r),sLbl(s,r),`r1_${idx[r]}`,`RS-485 1 ${nm[r]}`,colorOf(s,r),r));
           if(mbChain.length>1) notes.push(`First of ${mbChain.length} Modbus sensors on the daisy chain: it lands on LTX RS-485 1.`); }
         else notes.push(chainTo(c,s,prev,roles,"Daisy chain: same terminal to same terminal as the sensor before it (power, ground, 485+, 485−). Each sensor needs its own Modbus address."));
-      } else notes.push("Add an LTX or TC-100 to see where this sensor lands.");
-      if(p.sku==="smartbob"){ c.tbd=true; notes.push("SmartBob wiring still to confirm."); }
+      } else if(has("c100")){ const ci=mbChain.indexOf(s), prev=mbChain[ci-1], data=["rs_a","rs_b"];
+        if(!prev){ c.to="C-100"; c.toDev="c100";
+          c.wires=data.map(r=>Wr(sKey(s,r),sLbl(s,r),r==="rs_a"?"sb+":"sb-",r==="rs_a"?"CN7 SB-485 +":"CN7 SB-485 −",colorOf(s,r),r));
+          notes.push("No GTX/LTX on this order: the sensors connect directly to the C-100's SB-485 (CN7): 485+ to +, 485− to −, shield to SH (never to earth)."); }
+        else notes.push(chainTo(c,s,prev,data,"Daisy chain: 485+ to 485+, 485− to 485− with the sensor before it. Each sensor needs its own Modbus address."));
+        if(roles.includes("pwr")) notes.push("Power the sensor from 24 VDC (PSDC).");
+      } else notes.push("Add a GTX, LTX, TC-100 or C-100 to see where this sensor lands.");
+      if(p.sku==="smartbob" && !has("c100") && !ltx){ c.tbd=true; notes.push("SmartBob wiring still to confirm."); }
     } else if(["hart","analog"].includes(p.proto)){
       if(ltx){ c.to="LTX-100"; c.toDev="ltx";
         if(p.proto==="hart"){ const ci=hartChain.indexOf(s), prev=hartChain[ci-1];
@@ -1336,7 +1346,7 @@ function connections(){
     C.push({id:"gw",title:`${unitLabel()} to C-100 (SB-485)`,from:"LTX-100",fromDev:"ltx",to:"C-100",toDev:"c100",
       wires:[Wr(pt+"_2",`RS-485 ${n} A+`,"sb+","CN7 SB-485 +",S.mywire.rs_a||"","rs_a"),Wr(pt+"_1",`RS-485 ${n} B−`,"sb-","CN7 SB-485 –",S.mywire.rs_b||"","rs_b")]
         .concat(S.mywire.shld?[Wr(pt+"_4",`RS-485 ${n} SHLD`,"sbsh","CN7 SB-485 SH",S.mywire.shld,"shld")]:[]),
-      note:`Gateway RS485 port (LTX RS-485 ${n}: A+ to CN7 +, B− to CN7 –) joins the SB-485 network at the C-100.`});
+      note:`The C-100 gets the sensor readings through the ${unitLabel()}: ${unitLabel()} RS-485 ${n} A+ to CN7 +, B− to CN7 −${S.mywire.shld?", SHLD to SH":""}.`});
   }
   return C;
 }
@@ -1929,7 +1939,7 @@ function systemDevSVG1(forReport=false){
   const rowW=sens.reduce((a,s)=>a+devs[s.id].w,0)+gap*Math.max(0,sens.length-1);
   let Wd=Math.max(rowW, ltx?devs.ltx.w:0, hubW+(psdc&&!c100?160:0), (psdc?devs.psdc.w:0)+(devs.c50?devs.c50.w+40:0), 400)+20;
   // row 1: sensors. Sensors that wire into the C-100 sit to its right, so their cables drop beside it.
-  const toC100=s=>{ const c=C.find(cc=>cc.id===s.id); return c&&(c.toDev==="c100"||c.daisy); };
+  const toC100=s=>{ const c=C.find(cc=>cc.id===s.id); return c&&(c.toDev==="c100"||(c.daisy&&!c.sensChain&&!c.binChain)); };
   if(c100 && sens.some(toC100)){
     const others=sens.filter(s=>!toC100(s)), cb=sens.filter(toC100);
     let hx=10; hubIds.slice().reverse().forEach(k=>{ place[k]=[hx,0]; hx+=devs[k].w+40; });   // TC-100 left, C-100 right
@@ -1952,7 +1962,9 @@ function systemDevSVG1(forReport=false){
       // cables from the sensors that run on past the hub row (e.g. straight to the LTX) must not cross a device
       const sensIds=new Set(sens.map(z=>z.id)), drops=[];
       W1.forEach(e=>{ const t=e.c.toDev; if(!t||hubIds.includes(t)||sensIds.has(t)||!place[t]) return;
-        const xs=e.ws.map(w=>devs[t].pos[w.tk]).filter(Boolean).map(p=>place[t][0]+p[0]); if(xs.length) drops.push([Math.min(...xs)-40,Math.max(...xs)+40]); });
+        // sleeve ends on a busy device get spread apart (44 px each), so leave room for that too
+        const busyN=C.filter(c=>(c.toDev===t||c.fromDev===t) && c.wires.length).length, m=40+44*Math.max(0,busyN-1);
+        const xs=e.ws.map(w=>devs[t].pos[w.tk]).filter(Boolean).map(p=>place[t][0]+p[0]); if(xs.length) drops.push([Math.min(...xs)-m,Math.max(...xs)+m]); });
       const clear=x0=>!drops.some(([a,b])=>x0<b && x0+hubW>a);
       let hx=(Wd-hubW)/2-(psdc&&!c100?70:0);
       if(!clear(hx)){ let best=null;
@@ -2051,7 +2063,8 @@ function systemDevSVG1(forReport=false){
                         : `M${t[0]},${t[1]} C${t[0]},${t[1]+t[2]*FAN*.6} ${p[0]+off},${p[1]-t[2]*FAN*.45} ${p[0]+off},${p[1]}`;
           wg+=`<path d="${fd}" fill="none" stroke="#0007" stroke-width="6.6" stroke-linecap="round"/><path d="${fd}" fill="none" stroke="${st}" stroke-width="4.2" stroke-linecap="round" ${w.color?"":'stroke-dasharray="5 4"'}/>`;
           wg+=dot(t[0],t[1],w.color);
-          const id=wireId(w); (keyMap[id]=keyMap[id]||new Set()).add(w.color||"");
+          const sn=e.c.sensor && S.sensors.find(z=>z.id===e.c.id), factory=sn && P[sn.sku].family==="cncr";   // CNCR built-in wire is labelled at the sensor, not in the key
+          if(!factory){ const id=wireId(w); (keyMap[id]=keyMap[id]||new Set()).add(w.color||""); }
         });
         // sleeve caps
       });
