@@ -1,4 +1,4 @@
-<!-- Version 63 — BST Installer App -->
+<!-- Version 64 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "63"
+  APP_VERSION: "64"
 };
 
 /* =========================================================
@@ -1843,7 +1843,7 @@ function standalone(dev, T){
 /* ---------- GTX base and LTX remotes ----------
    GTX = the base gateway to the cloud, takes LoRa from the remotes. LTX = a remote, sends by LoRa to the GTX.
    Same hardware and drawing. The installer says how many sensors feed each unit (in order: GTX first, then LTX #1, #2…).
-   C-100, BT260, C50-L and TC-100s can sit on any unit. PSDCs are handed out GTX first; a unit without one gets a "24V power" tag. */
+   C-100, BT260 and C50-L can sit on any unit. TC-100s only organize sensor wires, so they go where the Modbus sensors are. PSDCs are handed out GTX first; a unit without one gets a "24V power" tag. */
 let CTX=null;    // set while drawing one unit's part of the System Diagram
 const unitLabel = () => CTX ? CTX.label : (q("ltx_cell")+q("ltx_eth")>0 ? "GTX" : "LTX");
 function units(){ const g=q("ltx_cell")+q("ltx_eth"), u=[];
@@ -1853,7 +1853,7 @@ function units(){ const g=q("ltx_cell")+q("ltx_eth"), u=[];
   for(let i=0;i<r;i++) u.push({id:"ltx"+(i+1),name:r>1?`LTX #${i+1}`:"LTX",full:`LTX-Remote${r>1?` #${i+1}`:""}`,sku:"ltx_remote"});
   return u; }
 const directSensors = () => S.sensors.filter(s=>!isBT(s) && !(s.sku==="smartbob"&&has("c100")));
-const ATTACH=[["tc100","TC-100"],["c100","C-100"],["bintrac_ind","BT260"],["c50l","C50-L"]];
+const ATTACH=[["c100","C-100"],["bintrac_ind","BT260"],["c50l","C50-L"]];   // TC-100s aren't picked: they follow the sensors
 const attachOf = k => { const u=units(); S.attach=S.attach||{}; return u.find(x=>x.id===S.attach[k]) ? S.attach[k] : (u[0]||{}).id; };
 function unitCounts(){ const u=units(), n=directSensors().length; S.unitN=S.unitN||{};
   if(u.length<=1) return u.map(()=>n);
@@ -1871,6 +1871,16 @@ function unitAsk(){
     <p class="muted" style="margin:6px 2px 0;font-size:13px">${tot===n?`All ${n} sensors assigned.`:`${tot} of ${n} sensors assigned.${tot<n?" The rest go on the GTX.":""}`} Sensors are assigned in order (Bin 1, Bin 2…).</p>
     <div style="display:flex;flex-wrap:wrap;font-size:13px">${ATTACH.map(pick).join("")}</div>`;
 }
+/* how many TC-100s each unit gets: in proportion to the Modbus sensors wired into it (only units with Modbus sensors get any) */
+function tcShare(){
+  const u=units(), c=unitCounts(), D=directSensors(), T=q("tc100"), mb=[]; let start=0, tot=c.reduce((a,b)=>a+b,0);
+  u.forEach((x,i)=>{ let mine=D.slice(start,start+c[i]); if(i===0) mine=mine.concat(D.slice(tot)); start+=c[i]; mb.push(mine.filter(z=>isModbusish(P[z.sku])).length); });
+  const all=mb.reduce((a,b)=>a+b,0), out=mb.map(()=>0); if(!all||!T) return out;
+  let left=T;
+  mb.forEach((m,i)=>{ if(m && left){ const k=Math.max(1,Math.floor(T*m/all)); out[i]=Math.min(k,left,m); left-=out[i]; } });
+  while(left>0){ let best=-1; mb.forEach((m,i)=>{ if(m>out[i] && (best<0||m-out[i]>mb[best]-out[best])) best=i; }); if(best<0) break; out[best]++; left--; }
+  return out;
+}
 /* run fn with the order narrowed to one unit */
 function withUnit(ui,fn){
   const u=units(), x=u[ui], c=unitCounts(), D=directSensors();
@@ -1885,7 +1895,7 @@ function withUnit(ui,fn){
   mine.forEach(z=>Q[z.sku]=(Q[z.sku]||0)+1);
   Q[x.sku==="ltx_remote"?"ltx_cell":x.sku]=1;
   if(q0.psdc && ui<q0.psdc) Q.psdc=1; else Q.psdc=1;
-  if(here("tc100")&&q0.tc100) Q.tc100=q0.tc100;
+  if(q0.tc100){ const T=tcShare()[ui]; if(T) Q.tc100=T; }
   if(here("c100")&&q0.c100){ Q.c100=q0.c100; if(q0.c50r) Q.c50r=q0.c50r; }
   if(here("bintrac_ind")&&q0.bintrac_ind){ Q.bintrac_ind=q0.bintrac_ind; ["ps17","bintrac_sum"].forEach(k=>{ if(q0[k]) Q[k]=q0[k]; }); }
   if(here("c50l")&&q0.c50l) Q.c50l=q0.c50l;
