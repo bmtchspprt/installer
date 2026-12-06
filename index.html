@@ -1,4 +1,4 @@
-<!-- Version 60 — BST Installer App -->
+<!-- Version 61 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "60"
+  APP_VERSION: "61"
 };
 
 /* =========================================================
@@ -3226,11 +3226,11 @@ function inProgress(){ return S.step>0 || Object.keys(S.qty).length>0 || S.job.c
 function jobName(){ return [S.job.customer,S.job.site].filter(Boolean).join(" · ") || "Unnamed install"; }
 function askNew(onOpen){
   if(!inProgress()){ newInstall(); return; }
-  document.getElementById("newTitle").textContent = onOpen ? "Welcome back" : "Start a new install?";
+  document.getElementById("newTitle").textContent = onOpen ? "Continue or start new?" : "Start a new install?";
   document.getElementById("newText").innerHTML = (onOpen?"You have an unfinished install on this phone: ":"This install isn't finished: ")+
     `<b>${esc(jobName())}</b> (step ${S.step+1} of ${STEPS.length}).<br><br>`+
     "<b>Start new install</b> clears it from this phone, photos included. Anything already sent to the database stays there. Your email is kept.";
-  document.getElementById("newNo").textContent = onOpen ? "Continue this install" : "Keep working on this one";
+  document.getElementById("newNo").textContent = onOpen ? `Continue ${jobName()}` : "Keep working on this one";
   document.getElementById("newModal").classList.remove("hidden");
 }
 function newInstall(){
@@ -3245,8 +3245,10 @@ document.getElementById("newBtn").onclick=()=>askNew(false);
 document.getElementById("newYes").onclick=newInstall;
 document.getElementById("newNo").onclick=()=>document.getElementById("newModal").classList.add("hidden");
 
-/* boot */
-syncSensors(); render(); if(inProgress()) askNew(true); track("app_open",{ref:document.referrer||null, w:innerWidth});
+/* boot: a finished install (report sent) never comes back; an unfinished one comes back only if the installer chooses */
+syncSensors();
+if(S.finished){ newInstall(); }
+else { render(); if(inProgress()) askNew(true); } track("app_open",{ref:document.referrer||null, w:innerWidth});
 </script>
 </body>
 </html>
