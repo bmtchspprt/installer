@@ -1,4 +1,4 @@
-<!-- Version 64 — BST Installer App -->
+<!-- Version 66 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "64"
+  APP_VERSION: "66"
 };
 
 /* =========================================================
@@ -889,7 +889,7 @@ function rConfirm(){
   if(q("ltx_remote") && !(q("ltx_cell")+q("ltx_eth"))) warn.push("LTX remotes send by LoRa to a GTX base, and there's no GTX on this order.");
   if(q("ltx_cell")+q("ltx_eth")>1) warn.push("One GTX base per system. Extra units are usually LTX remotes.");
   if(units().length>1){ const n=directSensors().length, t=unitCounts().reduce((a,b)=>a+b,0); if(t!==n) warn.push(`${t} of ${n} sensors are assigned to a GTX or LTX. ${t<n?"The rest are drawn on the GTX.":"That's more than the order has."}`); }
-  if(units().length>1 && q("psdc")<units().length) warn.push(`Each GTX and LTX needs 24V power. ${q("psdc")} PSDC for ${units().length} units: the others are marked "24V power".`);
+  if(units().length>1 && q("psdc")<units().length) warn.push(`Each GTX and LTX needs 24V power. ${q("psdc")} PSDC for ${units().length} units: it goes to the busiest unit, and the others are marked "24V power".`);
   if(!has("psdc") && S.sensors.some(z=>z.sku!=="bintrac")) warn.push("No PSDC power supply — you'll need your own 24 VDC supply.");
   if(has("bintrac") && q("bintrac_sum")!==q("bintrac")) warn.push(`Each BinTrac bin needs its own SSB-100 summing box: ${q("bintrac")} bin${q("bintrac")>1?"s":""}, ${q("bintrac_sum")} SSB-100.`);
   if(has("bintrac") && !has("bintrac_ind")) warn.push("BinTrac bins need a BT260 indicator.");
@@ -1223,7 +1223,7 @@ function connections(){
     wires:["pwr","gnd","rs_a","rs_b"].map(r=>Object.assign(Wr(BANK_OF[r]+":B2",BANK_NAME[BANK_OF[r]]+" · bottom 2",BANK_OF[r]+":B3",BANK_NAME[BANK_OF[r]]+" · bottom 3",cab("ltx",r)||S.mywire[r]||"",r),{as:BANK_SHORT[BANK_OF[r]]})),
     note:`TC-100 #${i+1} chains to TC-100 #${i}: bottom 2 to bottom 3, same bank to same bank (power, ground, 485+, 485−). Carry the shield through.`});
   if(has("c100")){
-    if(psdc) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
+    if(psdc && !ltx) C.push({id:"ps_c100",title:"PSDC to C-100",from:"PSDC",fromDev:"psdc",to:"C-100",toDev:"c100",
       wires:[Wr("pV","+V","p1","CN8 16-24V",cab("psdc","pwr"),"pwr"),Wr("mV","−V","p2","CN8 16-24V",cab("psdc","gnd"),"gnd")],
       note:"C-100 power: isolated 24 VDC or 16–24 VAC, 2 W minimum. All three CN8 terminals are required: land earth ground on ⏚ with 16 AWG or larger, as short as possible."});
   }
@@ -1239,7 +1239,7 @@ function connections(){
         .concat(S.mywire.shld?[Wr("exsh","EX-485 SH","exsh","CN6 EX-485 SH",S.mywire.shld,"shld")]:[]),
       note:"C50-R CN7 EX-485 + − SH to C-100 CN6 EX-485 + − SH."+(q("c50r")>1?` Daisy-chain the other ${q("c50r")-1} C50-R(s) from this one on EX-485 (+ − SH).`:"")+" Up to five on the network. The C-100 must be at one end (its termination is always on), so the C50-R at the far end gets TERM IN."+C50N});
     else C.push({id:"c50r",title:"C50-R",from:"C50-R",fromDev:"c50r",to:"—",toDev:null,tbd:true,wires:[],note:"A C50-R connects directly to a C-100 (EX-485), and there's no C-100 on this order."}); }
-  [["c50","C50-L",q("c50l")&&ltx],["c50r","C50-R",q("c50r")&&has("c100")]].forEach(([dv,nm,on])=>{ if(on && psdc) C.push({id:"ps_"+dv,title:"PSDC to "+nm,from:"PSDC",fromDev:"psdc",to:nm,toDev:dv,
+  [["c50","C50-L",q("c50l")&&ltx],["c50r","C50-R",q("c50r")&&has("c100")]].forEach(([dv,nm,on])=>{ if(on && psdc && !ltx) C.push({id:"ps_"+dv,title:"PSDC to "+nm,from:"PSDC",fromDev:"psdc",to:nm,toDev:dv,
       wires:[Wr("pV","+V","pp","CN8 24VDC +",cab("psdc","pwr"),"pwr"),Wr("mV","−V","pm","CN8 24VDC −",cab("psdc","gnd"),"gnd")],
       note:nm+" power (CN8, far right): isolated 24 VDC on + and −, 14 or 16 AWG. Land ⏚ on a quality earth with 16 AWG or larger, to the closest earth source."}); });
   // Chiyu BF-430: Modbus sensors to Ethernet when there's no LTX. Powered from the PSDC (9~30 VDC).
@@ -1854,7 +1854,12 @@ function units(){ const g=q("ltx_cell")+q("ltx_eth"), u=[];
   return u; }
 const directSensors = () => S.sensors.filter(s=>!isBT(s) && !(s.sku==="smartbob"&&has("c100")));
 const ATTACH=[["c100","C-100"],["bintrac_ind","BT260"],["c50l","C50-L"]];   // TC-100s aren't picked: they follow the sensors
-const attachOf = k => { const u=units(); S.attach=S.attach||{}; return u.find(x=>x.id===S.attach[k]) ? S.attach[k] : (u[0]||{}).id; };
+// a C-100 / C50-L not placed by the installer goes on the unit that has the most sensors, so it's wired right next to them
+const attachOf = k => { const u=units(); S.attach=S.attach||{};
+  if(u.find(x=>x.id===S.attach[k])) return S.attach[k];
+  if(k!=="bintrac_ind" && u.length>1){ const c=unitCounts(), n=directSensors().length, tot=c.reduce((a,b)=>a+b,0); c[0]+=Math.max(0,n-tot);
+    let bi=0; c.forEach((v,i)=>{ if(v>c[bi]) bi=i; }); return u[bi].id; }
+  return (u[0]||{}).id; };
 function unitCounts(){ const u=units(), n=directSensors().length; S.unitN=S.unitN||{};
   if(u.length<=1) return u.map(()=>n);
   const c=u.map(x=>Math.max(0,+S.unitN[x.id]||0)); return c; }
@@ -1881,6 +1886,10 @@ function tcShare(){
   while(left>0){ let best=-1; mb.forEach((m,i)=>{ if(m>out[i] && (best<0||m-out[i]>mb[best]-out[best])) best=i; }); if(best<0) break; out[best]++; left--; }
   return out;
 }
+/* which units get the PSDCs first: the busiest (sensors + C-100 / C-50 / BT260 on it), GTX first on a tie */
+function psdcOrder(){ const u=units(), c=unitCounts(), n=directSensors().length, tot=c.reduce((a,b)=>a+b,0); c[0]+=Math.max(0,n-tot);
+  const load=u.map((x,i)=>c[i]+ATTACH.filter(([k])=>has(k)&&attachOf(k)===x.id).length*2);
+  return u.map((_,i)=>i).sort((a,b)=>load[b]-load[a]||a-b); }
 /* run fn with the order narrowed to one unit */
 function withUnit(ui,fn){
   const u=units(), x=u[ui], c=unitCounts(), D=directSensors();
@@ -1899,7 +1908,7 @@ function withUnit(ui,fn){
   if(here("c100")&&q0.c100){ Q.c100=q0.c100; if(q0.c50r) Q.c50r=q0.c50r; }
   if(here("bintrac_ind")&&q0.bintrac_ind){ Q.bintrac_ind=q0.bintrac_ind; ["ps17","bintrac_sum"].forEach(k=>{ if(q0[k]) Q[k]=q0[k]; }); }
   if(here("c50l")&&q0.c50l) Q.c50l=q0.c50l;
-  const ctx0=CTX; CTX={label:x.name, tag:!(q0.psdc && ui<q0.psdc), unit:x};
+  const ctx0=CTX; CTX={label:x.name, tag:!(q0.psdc && psdcOrder().indexOf(ui)<q0.psdc), unit:x};
   S.qty=Q; S.sensors=mine;
   try{ return fn(x,mine); } finally { S.qty=q0; S.sensors=s0; CTX=ctx0; }
 }
@@ -2084,6 +2093,21 @@ function systemDevSVG1(forReport=false){
   route(W1,band1); if(hub) route(W2,band2);
   if(psdc){ ["N","L"].forEach((k,i)=>{ const p=Pt("psdc",k); if(!p) return; const c=i?"black":"white";
     wg+=lead(p[0],p[1],p[0],p[1]+40,c)+dot(p[0],p[1],c); (keyMap[k]=keyMap[k]||new Set()).add(c); }); }
+  // power inputs with no cable: a short lead each, and a "to 24V" tag (the PSDC only feeds the GTX/LTX)
+  const landed=new Set(); C.forEach(c=>c.wires.forEach(w=>{ landed.add(c.toDev+"|"+w.tk); landed.add(c.fromDev+"|"+w.fk); }));
+  [["c100","p1","p2"],["c50","pp","pm"],["c50r","pp","pm"],["chiyu","v+","v-"]].forEach(([dv,kp,km])=>{
+    if(!devs[dv] || landed.has(dv+"|"+kp) || landed.has(dv+"|"+km)) return;
+    const a=Pt(dv,kp), m=Pt(dv,km); if(!a||!m) return;
+    const pc=wireStroke(S.mywire.pwr)||"#d9342b", mc=wireStroke(S.mywire.gnd)||"#1b1b1b", sd=a[3]||0, dir=a[2]||1;
+    const end=p=>sd?[p[0]+sd*46,p[1]]:[p[0],p[1]+dir*46];
+    [[a,pc],[m,mc]].forEach(([p,c])=>{ const e=end(p); wg+=`<line x1="${p[0]}" y1="${p[1]}" x2="${e[0]}" y2="${e[1]}" stroke="#0008" stroke-width="8.1" stroke-linecap="round"/><line x1="${p[0]}" y1="${p[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${c}" stroke-width="5.5" stroke-linecap="round"/>`+dot(p[0],p[1],c); });
+    const ea=end(a), em=end(m), tw=72, sdx=sd||1;
+    // tag beside the lead ends, never on top of a wire
+    const tx=sd?ea[0]+sd*10:Math.max(ea[0],em[0])+12, ty=sd?(ea[1]+em[1])/2:ea[1]-dir*6;
+    wg+=`<path d="M${sd?ea[0]:(ea[0]+em[0])/2},${sd?ty:ea[1]} ${sd?"":`H${tx}`}" stroke="#d9342b" stroke-width="2"/>
+      <rect x="${sdx<0?tx-tw:tx}" y="${ty-12}" width="${tw}" height="24" rx="12" fill="#fff" stroke="#d9342b" stroke-width="2"/>
+      <text x="${sdx<0?tx-tw/2:tx+tw/2}" y="${ty+5}" text-anchor="middle" font-size="13" font-weight="900" fill="#d9342b">⚡ to 24V</text>`;
+  });
   ["c50","c50r"].forEach(dv=>{ if(!devs[dv]) return; const p=Pt(dv,"earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
       `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } });
   if(devs.c100){ const p=Pt("c100","earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
