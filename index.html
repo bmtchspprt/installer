@@ -1,4 +1,4 @@
-<!-- Version 67 — BST Installer App -->
+<!-- Version 68 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "67"
+  APP_VERSION: "68"
 };
 
 /* =========================================================
@@ -1952,21 +1952,32 @@ function systemDevSVG(forReport=false){
     return systemDevSVG1(forReport); }
   const parts=u.map((x,i)=>withUnit(i,(xx,mine)=>({x:xx,n:mine.length,svg:systemDevSVG1(forReport)})));
   const dims=parts.map(p=>{ const m=/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(p.svg); return [+m[1],+m[2]]; });
-  const W=Math.max(...dims.map(d=>d[0]))+120, HB=70; let y=10, body="";
+  const RM=300, W=Math.max(...dims.map(d=>d[0]))+RM, HB=70; let y=10, body="";
   const gy=[];
-  parts.forEach((p,i)=>{ const [w,h]=dims[i], x0=(W-120-w)/2;
+  parts.forEach((p,i)=>{ const [w,h]=dims[i], x0=(W-RM-w)/2;
     gy.push(y);
     const g=i===0;
     body+=`<rect x="6" y="${y}" width="${W-12}" height="${h+HB+10}" rx="16" fill="${g?"#fff7ee":"#f3f6fa"}" stroke="${g?"#f28c1b":"#9fb0c4"}" stroke-width="3"/>
       <text x="28" y="${y+42}" font-size="30" font-weight="900" fill="#14202e">${esc(p.x.full)}</text>
-      <text x="${W-120}" y="${y+42}" text-anchor="end" font-size="20" font-weight="700" fill="#3a4a5c">${g?"☁ Delivers data to BinCloud":"📶 Sends to the GTX by LoRa"} · ${p.n} sensor${p.n===1?"":"s"}</text>
+      <text x="${W-RM}" y="${y+42}" text-anchor="end" font-size="20" font-weight="700" fill="#3a4a5c">${g?"☁ Delivers data to BinCloud":"📶 Sends to the GTX by LoRa"} · ${p.n} sensor${p.n===1?"":"s"}</text>
       <svg x="${x0}" y="${y+HB}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${p.svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,"")}</svg>`;
     y+=h+HB+40; });
-  // LoRa links: dashed, from each remote panel up the right margin to the GTX panel
-  const lx=W-60;
-  parts.forEach((p,i)=>{ if(!i) return; const off=i*14;
-    body+=`<path d="M${W-12},${gy[i]+36} H${lx+off} V${gy[0]+36} H${W-12}" fill="none" stroke="#1f5fd6" stroke-width="4" stroke-dasharray="12 8"/>
-      <text transform="translate(${lx+off-8},${(gy[0]+gy[i])/2+60}) rotate(-90)" text-anchor="middle" font-size="18" font-weight="800" fill="#1f5fd6">LoRa</text>`; });
+  // LoRa: an antenna on every unit, and a radio link from each remote's antenna to the GTX antenna, in the right margin
+  const ant=(cx,cy,c)=>`<g transform="translate(${cx},${cy})"><path d="M0,0 V-46" stroke="#14202e" stroke-width="5" stroke-linecap="round"/>
+      <path d="M-14,4 L0,-14 L14,4 Z" fill="#14202e"/><circle cx="0" cy="-48" r="6" fill="${c}"/>
+      ${[16,28,40].map((r,k)=>`<path d="M${-r*0.7},${-48-r*0.7} A${r},${r} 0 0 1 ${r*0.7},${-48-r*0.7}" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round" opacity="${1-k*0.25}"/>`).join("")}</g>`;
+  const ax=W-RM/2;
+  parts.forEach((p,i)=>{ const top=gy[i]+150;
+    body+=ant(ax,top,i?"#1f5fd6":"#f28c1b")+`<text x="${ax}" y="${top+26}" text-anchor="middle" font-size="16" font-weight="900" fill="#14202e">${esc(p.x.name)} antenna</text>`;
+    if(!i) return;
+    const y1=gy[0]+150+40, y2=top-100, mid=(y1+y2)/2;
+    body+=`<path d="M${ax},${y2} V${y1}" stroke="#1f5fd6" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>
+      <path d="M${ax-12},${y1+18} L${ax},${y1} L${ax+12},${y1+18}" fill="none" stroke="#1f5fd6" stroke-width="5" stroke-linecap="round"/>
+      <rect x="${ax-128}" y="${mid-58}" width="256" height="116" rx="16" fill="#fff" stroke="#1f5fd6" stroke-width="3"/>
+      <text x="${ax}" y="${mid-24}" text-anchor="middle" font-size="22" font-weight="900" fill="#1f5fd6">LoRa radio link</text>
+      <text x="${ax}" y="${mid+6}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">Needs a clear line of sight</text>
+      <text x="${ax}" y="${mid+28}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">between the two antennas.</text>
+      <text x="${ax}" y="${mid+48}" text-anchor="middle" font-size="13" fill="#3a4a5c">Mount high, clear of bins and steel.</text>`; });
   return `<svg viewBox="0 0 ${W} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" style="width:100%;height:auto;display:block">${body}</svg>`;
 }
 /* a 24 VDC feed with no PSDC on the order */
