@@ -1,4 +1,4 @@
-<!-- Version 66 — BST Installer App -->
+<!-- Version 67 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -260,7 +260,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .tile.pick{box-shadow:0 0 0 3px var(--ink) inset;border-color:var(--ink)}
 .protos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .nudge{position:fixed;inset:0;z-index:90;background:#0006;display:flex;align-items:flex-end;justify-content:center;padding:16px}
-.nudgebox{background:#fff;border-radius:16px;padding:16px;max-width:460px;width:100%;box-shadow:0 10px 30px #0005}
+.nudgebox{background:#fff;border-radius:16px;padding:16px;max-width:460px;width:100%;box-shadow:0 10px 30px #0005;max-height:85vh;overflow:auto}
 .nudgebox p{margin:6px 0 12px;line-height:1.45}.nudgebox .btn{flex:1}
 .btrow{display:flex;align-items:center;gap:7px;flex-wrap:nowrap;background:#fff;border:2px solid var(--line);border-radius:12px;padding:5px 7px;font-size:12.5px;white-space:nowrap}
 .btrow.on{border-color:var(--orange,#f28c1b);background:#fff8ef}
@@ -429,7 +429,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "66"
+  APP_VERSION: "67"
 };
 
 /* =========================================================
@@ -1863,18 +1863,50 @@ const attachOf = k => { const u=units(); S.attach=S.attach||{};
 function unitCounts(){ const u=units(), n=directSensors().length; S.unitN=S.unitN||{};
   if(u.length<=1) return u.map(()=>n);
   const c=u.map(x=>Math.max(0,+S.unitN[x.id]||0)); return c; }
+function unitRows(){
+  const u=units(), n=directSensors().length, c=unitCounts(), tot=c.reduce((a,b)=>a+b,0);
+  const row=(x,i)=>`<div class="btrow on" style="margin-top:6px"><span class="btg"><span class="btl">${x.full}</span></span>
+      <span class="btg" style="margin-left:auto"><input class="btin" type="number" inputmode="numeric" min="0" max="99" value="${c[i]||""}" placeholder="0" data-unit="${x.id}" aria-label="Sensors feeding ${x.name}"></span></div>`;
+  const pick=([k,nm])=>has(k)?`<label class="btg" style="margin:8px 10px 0 0">${nm} connects to
+      <select data-attach="${k}" style="font:inherit;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line)">${u.map(x=>`<option value="${x.id}" ${attachOf(k)===x.id?"selected":""}>${x.name}</option>`).join("")}</select></label>`:"";
+  return `${u.map(row).join("")}
+    <p class="muted" id="unitSum" style="margin:8px 2px 0;font-size:13px">${tot===n?`All ${n} sensors assigned.`:`${tot} of ${n} sensors assigned.${tot<n?" The rest go on the GTX.":""}`} Assigned in order (Bin 1, Bin 2…).</p>
+    <div style="display:flex;flex-wrap:wrap;font-size:13px">${ATTACH.map(pick).join("")}</div>`;
+}
 function unitAsk(){
   const u=units(); if(u.length<2) return "";
-  const n=directSensors().length, c=unitCounts(), tot=c.reduce((a,b)=>a+b,0);
-  const row=(x,i)=>`<div class="btrow on" style="margin-top:6px"><span class="btg"><span class="btl">${x.full}</span></span>
-      <span class="btg" style="margin-left:auto"><span class="btl" style="font-weight:600">Sensors feeding it</span>
-      <input class="btin" type="number" inputmode="numeric" min="0" max="99" value="${c[i]||""}" placeholder="0" data-unit="${x.id}" aria-label="How many sensors will feed into ${x.name}?"></span></div>`;
-  const pick=([k,nm])=>has(k)?`<label class="btg" style="margin:6px 8px 0 0">${nm} connects to
-      <select data-attach="${k}" style="font:inherit;padding:4px 6px;border-radius:8px;border:1.5px solid var(--line)">${u.map(x=>`<option value="${x.id}" ${attachOf(k)===x.id?"selected":""}>${x.name}</option>`).join("")}</select></label>`:"";
-  return `<div class="grouphdr">How many sensors will feed into each device?</div>
-    ${u.map(row).join("")}
-    <p class="muted" style="margin:6px 2px 0;font-size:13px">${tot===n?`All ${n} sensors assigned.`:`${tot} of ${n} sensors assigned.${tot<n?" The rest go on the GTX.":""}`} Sensors are assigned in order (Bin 1, Bin 2…).</p>
-    <div style="display:flex;flex-wrap:wrap;font-size:13px">${ATTACH.map(pick).join("")}</div>`;
+  const c=unitCounts(), n=directSensors().length, tot=c.reduce((a,b)=>a+b,0);
+  return `<div class="btrow ${tot===n?"on":""}" style="margin-top:8px"><span class="btl">Sensors per device:</span>
+    <span style="font-size:12.5px;white-space:normal">${u.map((x,i)=>`${x.name} <b>${c[i]||0}</b>`).join(" · ")}</span>
+    <button class="btn ghost sm" style="margin-left:auto" data-unitpop>Edit</button></div>`;
+}
+function unitPopup(){
+  const old=document.getElementById("unitpop"); if(old) old.remove();
+  const d=document.createElement("div"); d.id="unitpop"; d.className="nudge"; d.setAttribute("role","dialog");
+  d.innerHTML=`<div class="nudgebox"><b>How many sensors will feed into each device?</b>
+    <p class="muted" style="margin:4px 0 6px">${directSensors().length} sensors on this order.</p>
+    <div id="unitbody">${unitRows()}</div>
+    <button class="btn primary" style="width:100%;margin-top:12px" id="unitdone">Done</button></div>`;
+  document.body.appendChild(d);
+  const wire=()=>{ d.querySelectorAll("[data-unit]").forEach(el=>{ el.onfocus=()=>el.select(); el.onkeydown=e=>{ if(e.key==="Enter") el.blur(); };
+      el.onchange=()=>{ S.unitN=S.unitN||{}; S.unitN[el.dataset.unit]=Math.max(0,Math.min(99,parseInt(el.value,10)||0)); save(); track("unit_sensors",{unit:el.dataset.unit,n:S.unitN[el.dataset.unit]});
+        d.querySelector("#unitbody").innerHTML=unitRows(); wire(); }; });
+    d.querySelectorAll("[data-attach]").forEach(el=>el.onchange=()=>{ S.attach=S.attach||{}; S.attach[el.dataset.attach]=el.value; save(); }); };
+  wire();
+  d.querySelector("#unitdone").onclick=()=>{ const a=document.activeElement; if(a&&a.blur) a.blur(); setTimeout(()=>{ d.remove(); render(); },30); };
+}
+/* the C-100 reads Modbus only */
+function c100ProtoNudge(){
+  const bad=S.sensors.filter(z=>["hart","analog"].includes(P[z.sku].proto)); if(!has("c100")||!bad.length) return;
+  const kinds=[...new Set(bad.map(z=>P[z.sku].proto==="hart"?"HART":"4-20 mA"))].join(" and ");
+  const old=document.getElementById("c100pop"); if(old) old.remove();
+  const d=document.createElement("div"); d.id="c100pop"; d.className="nudge"; d.setAttribute("role","alertdialog");
+  d.innerHTML=`<div class="nudgebox"><b>The C-100 doesn't support ${kinds}</b>
+    <p>The C-100 reads Modbus sensors only, on its SB-485 network. The ${kinds} sensor${bad.length>1?"s":""} on this order can't connect to it: ${bad.length>1?"they'll land":"it will land"} on the GTX/LTX instead.</p>
+    <div class="row" style="gap:8px"><button class="btn primary" id="c100ok">OK</button><button class="btn ghost" id="c100rm">Remove the C-100</button></div></div>`;
+  document.body.appendChild(d);
+  d.querySelector("#c100ok").onclick=()=>d.remove();
+  d.querySelector("#c100rm").onclick=()=>{ delete S.qty.c100; d.remove(); syncSensors(); save(); render(); };
 }
 /* how many TC-100s each unit gets: in proportion to the Modbus sensors wired into it (only units with Modbus sensors get any) */
 function tcShare(){
@@ -2013,7 +2045,12 @@ function systemDevSVG1(forReport=false){
   let g="", wg="", tg="", sg="", placed=[]; const busy=[], keyMap={};
   Object.keys(devs).forEach(id=>{ const [ox,oy]=place[id], d=devs[id]; g+=`<g transform="translate(${ox},${oy})">${d.b}</g>`;
     const sn=S.sensors.find(z=>z.id===id);
-    if(sn && d.nameAt){ const i=S.sensors.indexOf(sn); g+=`<text x="${ox+d.nameAt[0]}" y="${oy+d.nameAt[1]}" text-anchor="${d.nameAt[2]}" font-size="15" font-weight="900">${esc(sn.vessel||sensorLabel(sn,i))}</text>`; } });
+    if(sn && d.nameAt){ const i=S.sensors.indexOf(sn), nm=sn.vessel||sensorLabel(sn,i); g+=`<text x="${ox+d.nameAt[0]}" y="${oy+d.nameAt[1]}" text-anchor="${d.nameAt[2]}" font-size="15" font-weight="900">${esc(nm)}</text>`;
+      // the sensor itself, small, so the terminal compartment reads as "this sensor"
+      const pid=P[sn.sku].part, pt=HAVE_PARTS&&pid&&BST_PARTS[pid];
+      if(pt && ["ncr","smartbob"].includes(P[sn.sku].family) && d.nameAt[2]==="middle"){ const vb=pt.viewBox.split(/\s+/).map(Number), ih=58, iw=ih*vb[2]/vb[3];
+        const tw=nm.length*9.5, ix=ox+d.nameAt[0]-tw/2-iw-8, iy=oy+d.nameAt[1]-ih/2-4;
+        g+=`<svg x="${ix}" y="${iy}" width="${iw}" height="${ih}" viewBox="${pt.viewBox}">${pt.draw()}</svg>`; } } });
   const orth=(a,ly,b,r=6)=>{
     if(Math.abs(a[0]-b[0])<1) return `M${a[0]},${a[1]} V${b[1]}`;
     const sx=Math.sign(b[0]-a[0]), sa=Math.sign(ly-a[1])||1, sb=Math.sign(b[1]-ly)||1;
@@ -3136,6 +3173,7 @@ function bind(){
     const k=el.dataset.tile; if(!q(k)) setQty(k,1);
   });
   // BinTrac boxes: the totals follow each keystroke; the rest of the screen updates when the box is left
+  W.querySelectorAll("[data-unitpop]").forEach(b=>b.onclick=unitPopup);
   W.querySelectorAll("[data-unit]").forEach(el=>{ el.onfocus=()=>el.select(); el.onkeydown=e=>{ if(e.key==="Enter") el.blur(); };
     el.onchange=()=>{ S.unitN=S.unitN||{}; S.unitN[el.dataset.unit]=Math.max(0,Math.min(99,parseInt(el.value,10)||0)); save(); track("unit_sensors",{unit:el.dataset.unit,n:S.unitN[el.dataset.unit]}); render(); }; });
   W.querySelectorAll("[data-attach]").forEach(el=>el.onchange=()=>{ S.attach=S.attach||{}; S.attach[el.dataset.attach]=el.value; save(); render(); });
@@ -3227,6 +3265,8 @@ function setQty(k,v){
   S.qty[k]=Math.max(0,Math.min(99,v)); if(!S.qty[k]) delete S.qty[k];
   if(k==="bintrac"){ if(q("bintrac")) S.qty.bintrac_sum=q("bintrac"); else delete S.qty.bintrac_sum; }   // one SSB-100 per bin
   if((k==="c50l"||k==="c50r") && q(k)>before && before===0) setTimeout(()=>c50Nudge(k),50);
+  if((k==="ltx_cell"||k==="ltx_remote") && q(k)>before && units().length>1) setTimeout(unitPopup,60);
+  if(q(k)>before && (k==="c100"&&before===0 || (P[k]&&["hart","analog"].includes(P[k].proto)&&before===0))) setTimeout(c100ProtoNudge,70);
   syncSensors(); save(); track("item_qty",{sku:k,qty:q(k)});
   render();
 }
