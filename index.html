@@ -1,4 +1,4 @@
-<!-- Version 68 — BST Installer App -->
+<!-- Version 69 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -389,6 +389,15 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
   <p class="muted" id="ovStatus" style="margin:0;padding:0 14px 8px;min-height:1em;background:#fff"></p>
 </div>
 
+<div class="modal hidden" id="ovAsk" role="dialog" aria-modal="true" style="z-index:80">
+  <div class="modalbox">
+    <h3>Back to the install?</h3>
+    <p class="muted" style="margin:4px 0 14px">Shall we return to the app to continue installation steps?</p>
+    <button class="btn primary" style="width:100%;margin-bottom:8px" id="ovAskYes">Yes</button>
+    <button class="btn ghost" style="width:100%" id="ovAskNo">No, keep looking</button>
+  </div>
+</div>
+
 <div class="modal hidden" id="newModal" role="dialog" aria-modal="true">
   <div class="modalbox">
     <h3 id="newTitle">Start a new install?</h3>
@@ -429,7 +438,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "68"
+  APP_VERSION: "69"
 };
 
 /* =========================================================
@@ -2806,8 +2815,15 @@ function openOverview(){
   document.getElementById("ovsheet").classList.remove("hidden"); document.body.style.overflow="hidden";
   prepOverviewPDF();
   track("overview_open");
+  ovAskLater();
 }
-function closeOverview(){ document.getElementById("ovsheet").classList.add("hidden"); document.body.style.overflow=""; }
+/* every 15 s on the System Diagram, ask whether to go back to the install steps; "No" waits another 15 s */
+let ovAskT=null;
+function ovAskLater(){ clearTimeout(ovAskT); ovAskT=setTimeout(()=>{
+  if(document.getElementById("ovsheet").classList.contains("hidden")) return;
+  document.getElementById("ovAsk").classList.remove("hidden"); },15000); }
+function closeOverview(){ clearTimeout(ovAskT); document.getElementById("ovAsk").classList.add("hidden");
+  document.getElementById("ovsheet").classList.add("hidden"); document.body.style.overflow=""; }
 
 /* Minimal PDF writer: each page is one JPEG on an 8.5 × 11 in (612 × 792 pt) page */
 function buildPDF(pages){
@@ -3305,6 +3321,8 @@ document.getElementById("nextBtn").onclick=()=>{
 document.getElementById("fab").onclick=openReport;
 document.getElementById("walkClose").onclick=closeWalk;
 document.getElementById("ovClose").onclick=closeOverview;
+document.getElementById("ovAskYes").onclick=()=>{ track("overview_return"); closeOverview(); };
+document.getElementById("ovAskNo").onclick=()=>{ document.getElementById("ovAsk").classList.add("hidden"); ovAskLater(); };
 document.getElementById("ovMail").onclick=mailOverview;
 document.getElementById("ovSave").onclick=saveOverview;
 document.getElementById("rClose").onclick=closeReport;
