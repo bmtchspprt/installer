@@ -1,4 +1,4 @@
-<!-- Version 69 — BST Installer App -->
+<!-- Version 71 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -290,6 +290,22 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .photobtn{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--accent);border-radius:12px;
   padding:14px;font-weight:700;background:#fffaf2;cursor:pointer;margin-top:10px}
 .photo{position:relative;margin-top:10px}
+.vrow{display:flex;gap:10px;align-items:flex-end}.vrow .grow{flex:1;min-width:0}
+.vpic{flex:none;width:76px;height:64px;border:2px dashed var(--accent);border-radius:12px;background:#fffaf2;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;cursor:pointer;font-size:11px;font-weight:700;text-align:center;line-height:1.1;margin-bottom:2px;overflow:hidden;position:relative}
+.vpic b{font-size:22px;line-height:1}
+.vpic.has{border-style:solid;padding:0}.vpic.has img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vpic.has span{position:absolute;left:0;right:0;bottom:0;background:rgba(20,32,46,.75);color:#fff;padding:2px 0}
+/* setup guide slider */
+.gslide{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;margin:10px 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.gslide::-webkit-scrollbar{display:none}
+.gslide>*{flex:0 0 100%;scroll-snap-align:center;border:1px solid var(--line);border-radius:10px;background:#fff}
+.gslide img{width:100%;display:block;border-radius:10px}
+.gslide .pdfmsg{padding:30px 12px;text-align:center;color:var(--mute)}
+.gnav{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--mute)}
+.gnav button{border:1px solid var(--line);background:#fff;border-radius:999px;width:34px;height:34px;font-size:18px;font-weight:800}
+.gframe{width:100%;height:460px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#fff}
+.ghlink{flex:none;font-size:13px;font-weight:800;color:var(--accent-ink,#b35c00);text-decoration:none;border:1.5px solid var(--accent);border-radius:999px;padding:6px 10px;background:#fff7ec}
 .photo img{width:100%;max-height:260px;object-fit:cover;border-radius:12px;border:1px solid var(--line);display:block;background:#eee}
 .photo .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(20,32,46,.8);color:#fff;font-size:13px;padding:6px 10px;border-radius:0 0 12px 12px}
 .photo .acts{display:flex;gap:8px;margin-top:8px}
@@ -438,7 +454,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "69"
+  APP_VERSION: "71"
 };
 
 /* =========================================================
@@ -697,7 +713,6 @@ const STEPS_STD = [
   {id:"start",     title:"Start",               render:rStart},
   {id:"order",     title:"What's in the order", render:rOrder},
   {id:"confirm",   title:"Your order",          render:rConfirm},
-  {id:"unbox",     title:"Unbox & name vessels",render:rUnbox},
   {id:"bench",     title:"Power & bench setup", render:rBench},
   {id:"configure", title:"Configure sensors",   render:rConfigure},
   {id:"install",   title:"Install on the bins", render:rInstall},
@@ -708,7 +723,6 @@ const STEPS_BT = [
   {id:"start",     title:"Start",                   render:rStart},
   {id:"order",     title:"What's in the order",     render:rOrder},
   {id:"confirm",   title:"Your order",              render:rConfirm},
-  {id:"unbox",     title:"Unbox & name bins",       render:rUnbox},
   {id:"install",   title:"Install the legs",        render:rInstall},
   {id:"wiring",    title:"Load cells & wiring",     render:rBtWiring},
   {id:"configure", title:"BinTrac device settings", render:rConfigure},
@@ -788,6 +802,7 @@ function rStart(){
     ${["pwr","gnd","rs_a","rs_b","shld"].map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.mywire[r], `data-mywire="${r}"`)).join("")}
     ${dupWarn(["pwr","gnd","rs_a","rs_b","shld"].map(r=>S.mywire[r]))}
   </div>
+  ${bincloudStartCard()}
   ${S.sensors.length||Object.keys(S.qty).length?`<button class="btn ghost sm noprint" id="resetBtn">Start a new install (clears this one)</button>`:""}`;
 }
 
@@ -918,9 +933,8 @@ function rConfirm(){
     <span class="chip">${has("tc100")?"TC-100 junction":"No TC-100"}</span>
   </div></div>
   ${warn.map(w=>`<div class="callout warn">${w}</div>`).join("")}
-  <button class="btn primary" style="width:100%;margin-bottom:10px" id="ovOpen">System Diagram</button>
-  <button class="btn primary green" style="width:100%;margin-bottom:10px" id="goConfigure">Configure your sensors</button>
-  <button class="btn ghost" style="width:100%" data-goto="1">Edit order</button>`;
+  <button class="btn ghost" style="width:100%;margin-bottom:14px" data-goto="1">Edit order</button>
+  ${S.sensors.length?vesselSection():""}`;
 }
 
 /* ---------- Step: unbox ---------- */
@@ -946,7 +960,8 @@ function binTracSetupCard(){
       <li><b>FULL</b>: the bin's capacity in pounds (e.g. a 9-ton bin = 18,000).</li>
       <li>Exit setup. With the bin <b>empty</b>, hold <b>▲</b> and <b>▼</b> together until it reads 0.</li>
     </ol>
-    <a class="linkbtn" href="BT260-Quick-Setup.pdf" data-pdf="BT260-Quick-Setup.pdf" data-pdfname="BT260 quick setup" data-guide="bt260">Open BT260 quick setup guide <span>›</span></a>
+    <div style="display:flex;justify-content:flex-end"><a class="ghlink" href="BT260-Quick-Setup.pdf" data-pdf="BT260-Quick-Setup.pdf" data-pdfname="BT260 quick setup" data-guide="bt260">BT260 setup guide ›</a></div>
+    ${guideSlider("BT260-Quick-Setup.pdf","BT260 quick setup")}
     <a class="linkbtn" href="${BINTRAC_MANUAL}" target="_blank" rel="noopener" style="margin-top:6px">Full BinTrac installation manual <span>↗</span></a>
     ${chk("bt_dip","Bin letter set on every SSB-100")}
     ${chk("bt_setup","BT260 set up (bins on, L.C. CAP and FULL entered)")}
@@ -1113,6 +1128,25 @@ function binTracInstallCard(){
     ${chk("in_anchor","Every bracket anchored (55 ft-lbs) with its retention clip")}
     ${chk("in_ssb","SSB-100s mounted label-up, drip loops, ground wire to the bin")}
   </div>`;
+}
+function vesselSection(){
+  return `
+  <h2 style="margin-top:6px">Name your ${S.sensors.some(hasSheet)?"vessels":"bins"}</h2>
+  ${S.sensors.some(hasSheet)?`<p class="sub">Ever lose a PIN number? Snap the yellow sheet that comes with each sensor.</p>`
+     :`<p class="sub">Name each bin so the diagram and the report match the site.</p>`}
+  ${S.sensors.map((s,i)=>`
+  <div class="card vcard">
+    <div class="sensorhead">${prodPic(P[s.sku])}<div class="grow"><b>${sensorLabel(s,i)}</b></div>${s.photo?'<span class="pill ok">Photo ✓</span>':""}</div>
+    <div class="vrow">
+      <div class="grow"><label class="f" for="v_${s.id}">Vessel name</label>
+        <input id="v_${s.id}" type="text" list="dl_vessel" data-sensor="${s.id}" data-k="vessel" value="${esc(s.vessel)}" placeholder="e.g. South Grain Bin"></div>
+      ${!hasSheet(s)?"":s.photo
+        ?`<label class="vpic has" title="Retake"><img alt="Yellow sheet" data-photo="${s.id}"><span>Retake</span><input type="file" accept="image/*" capture="environment" data-photoin="${s.id}" hidden></label>`
+        :`<label class="vpic"><b>📷</b><span>Yellow sheet</span><input type="file" accept="image/*" capture="environment" data-photoin="${s.id}" hidden></label>`}
+    </div>
+    ${s.photo?`<button class="btn ghost sm" style="margin-top:6px" data-photodel="${s.id}">Remove photo</button>`:""}
+  </div>`).join("")}
+  <datalist id="dl_vessel">${(recent().vessel||[]).map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`;
 }
 function rUnbox(){
   if(!S.sensors.length) return noSensors();
@@ -1524,7 +1558,8 @@ function devLTX(model){
     <text x="${x+4}" y="${y1-4}" text-anchor="middle" font-size="5.5" fill="#fff">BOOT</text><text x="${x+4}" y="${y1+40}" text-anchor="middle" font-size="5.5" fill="#fff">RESET</text>`;
   x+=20;
   const portW = model==="analog"?150:model==="bintrac"?136:100;
-  [1,2].forEach(n=>{ const px=x, py=18, ph=214;
+  let antX=0;
+  [1,2].forEach(n=>{ const px=x, py=18, ph=214; if(n===2) antX=px+portW/2;
     if(model==="bintrac" && n===1){   // green BinTrac card: DC Out · Rx− · Rx+ · GND, then OUT+ · OUT−
       body+=`<rect x="${px-2}" y="${py-2}" width="${portW+4}" height="${ph+4}" rx="3" fill="#2f6b3a" stroke="#123a1a" stroke-width="1.5"/>
         ${[[px+12,py+ph-14],[px+portW-12,py+ph-14]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="7" fill="#d8dde1" stroke="#555"/><circle cx="${cx}" cy="${cy}" r="3" fill="#777"/>`).join("")}
@@ -1570,7 +1605,7 @@ function devLTX(model){
     <text x="58" y="236" font-size="6.5" fill="#fff">Power</text><text x="58" y="245" font-size="6.5" fill="#fff">(9V–30V)</text>
     <rect x="120" y="226" width="40" height="34" rx="2" fill="#d9dcdf" stroke="#555"/><rect x="128" y="234" width="24" height="18" fill="#222"/>
     <text x="${W-18}" y="258" text-anchor="end" font-size="22" fill="#fff">${unitLabel()}</text>`;
-  return {w:W,h:276,b,pos};
+  return {w:W,h:276,b,pos,antX};
 }
 function devNCR(model){
   const x=20,y=6,w=320,h=190,top=y+h*0.48, tb=y+148, pos={};
@@ -1829,7 +1864,7 @@ function devBT260(){
 /* the same drawing, scaled (terminal positions scale with it) */
 function scaleDev(d,k){ const pos={}; Object.keys(d.pos).forEach(p=>{ const [x,y,...r]=d.pos[p]; pos[p]=[x*k,y*k,...r]; });
   return Object.assign({},d,{w:d.w*k,h:d.h*k,pos,b:`<g transform="scale(${k})">${d.b}</g>`,over:d.over?`<g transform="scale(${k})">${d.over}</g>`:d.over,
-    nameAt:d.nameAt?[d.nameAt[0]*k,d.nameAt[1]*k,d.nameAt[2]]:d.nameAt}); }
+    nameAt:d.nameAt?[d.nameAt[0]*k,d.nameAt[1]*k,d.nameAt[2]]:d.nameAt, antX:d.antX!=null?d.antX*k:d.antX}); }
 function ltxModel(){ const m=ltxPartId(); return m==="ltx-hart"?"hart":m==="ltx-4-20"?"analog":m==="ltx-bintrac"?"bintrac":"modbus"; }
 
 /* one device on its own: leads run to the edge of the picture, each tagged with its wire ID */
@@ -1910,8 +1945,9 @@ function c100ProtoNudge(){
   const kinds=[...new Set(bad.map(z=>P[z.sku].proto==="hart"?"HART":"4-20 mA"))].join(" and ");
   const old=document.getElementById("c100pop"); if(old) old.remove();
   const d=document.createElement("div"); d.id="c100pop"; d.className="nudge"; d.setAttribute("role","alertdialog");
-  d.innerHTML=`<div class="nudgebox"><b>The C-100 doesn't support ${kinds}</b>
-    <p>The C-100 reads Modbus sensors only, on its SB-485 network. The ${kinds} sensor${bad.length>1?"s":""} on this order can't connect to it: ${bad.length>1?"they'll land":"it will land"} on the GTX/LTX instead.</p>
+  d.innerHTML=`<div class="nudgebox"><b>⚠ C100 only works with Modbus or SmartBob.</b>
+    <p>Check your order with your salesperson.</p>
+    <p class="muted" style="font-size:13px">This order has ${kinds} sensors, which can't connect to the C100.</p>
     <div class="row" style="gap:8px"><button class="btn primary" id="c100ok">OK</button><button class="btn ghost" id="c100rm">Remove the C-100</button></div></div>`;
   document.body.appendChild(d);
   d.querySelector("#c100ok").onclick=()=>d.remove();
@@ -1959,9 +1995,10 @@ function systemDevSVG(forReport=false){
   if(u.length<2){ if(u.length===1 && !q("psdc")){ const c0=CTX; CTX={label:u[0].name,tag:true,unit:u[0]}; const q0=S.qty; S.qty=Object.assign({},q0,{psdc:1});
       try{ return systemDevSVG1(forReport); } finally{ S.qty=q0; CTX=c0; } }
     return systemDevSVG1(forReport); }
-  const parts=u.map((x,i)=>withUnit(i,(xx,mine)=>({x:xx,n:mine.length,svg:systemDevSVG1(forReport)})));
+  const parts=u.map((x,i)=>withUnit(i,(xx,mine)=>{ LORA={color:i?"#1f5fd6":"#f28c1b"};
+    try{ const svg=systemDevSVG1(forReport); return {x:xx,n:mine.length,svg,at:LORA.at}; } finally{ LORA=null; } }));
   const dims=parts.map(p=>{ const m=/viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(p.svg); return [+m[1],+m[2]]; });
-  const RM=300, W=Math.max(...dims.map(d=>d[0]))+RM, HB=70; let y=10, body="";
+  const RM=280, W=Math.max(...dims.map(d=>d[0]))+RM, HB=70; let y=10, body="";
   const gy=[];
   parts.forEach((p,i)=>{ const [w,h]=dims[i], x0=(W-RM-w)/2;
     gy.push(y);
@@ -1971,24 +2008,26 @@ function systemDevSVG(forReport=false){
       <text x="${W-RM}" y="${y+42}" text-anchor="end" font-size="20" font-weight="700" fill="#3a4a5c">${g?"☁ Delivers data to BinCloud":"📶 Sends to the GTX by LoRa"} · ${p.n} sensor${p.n===1?"":"s"}</text>
       <svg x="${x0}" y="${y+HB}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${p.svg.replace(/^<svg[^>]*>/,"").replace(/<\/svg>$/,"")}</svg>`;
     y+=h+HB+40; });
-  // LoRa: an antenna on every unit, and a radio link from each remote's antenna to the GTX antenna, in the right margin
-  const ant=(cx,cy,c)=>`<g transform="translate(${cx},${cy})"><path d="M0,0 V-46" stroke="#14202e" stroke-width="5" stroke-linecap="round"/>
-      <path d="M-14,4 L0,-14 L14,4 Z" fill="#14202e"/><circle cx="0" cy="-48" r="6" fill="${c}"/>
-      ${[16,28,40].map((r,k)=>`<path d="M${-r*0.7},${-48-r*0.7} A${r},${r} 0 0 1 ${r*0.7},${-48-r*0.7}" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round" opacity="${1-k*0.25}"/>`).join("")}</g>`;
-  const ax=W-RM/2;
-  parts.forEach((p,i)=>{ const top=gy[i]+150;
-    body+=ant(ax,top,i?"#1f5fd6":"#f28c1b")+`<text x="${ax}" y="${top+26}" text-anchor="middle" font-size="16" font-weight="900" fill="#14202e">${esc(p.x.name)} antenna</text>`;
-    if(!i) return;
-    const y1=gy[0]+150+40, y2=top-100, mid=(y1+y2)/2;
-    body+=`<path d="M${ax},${y2} V${y1}" stroke="#1f5fd6" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round"/>
-      <path d="M${ax-12},${y1+18} L${ax},${y1} L${ax+12},${y1+18}" fill="none" stroke="#1f5fd6" stroke-width="5" stroke-linecap="round"/>
-      <rect x="${ax-128}" y="${mid-58}" width="256" height="116" rx="16" fill="#fff" stroke="#1f5fd6" stroke-width="3"/>
-      <text x="${ax}" y="${mid-24}" text-anchor="middle" font-size="22" font-weight="900" fill="#1f5fd6">LoRa radio link</text>
-      <text x="${ax}" y="${mid+6}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">Needs a clear line of sight</text>
-      <text x="${ax}" y="${mid+28}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">between the two antennas.</text>
-      <text x="${ax}" y="${mid+48}" text-anchor="middle" font-size="13" fill="#3a4a5c">Mount high, clear of bins and steel.</text>`; });
+  // LoRa: dashed link from each remote's antenna tip, out to the right margin, up, and into the GTX antenna tip
+  const tip=(i)=>{ const p=parts[i], [w]=dims[i]; return p.at?[(W-RM-w)/2+p.at[0], gy[i]+HB+p.at[1]-64]:null; };
+  const g0=tip(0);
+  parts.forEach((p,i)=>{ const t=tip(i); if(!i||!t||!g0) return;
+    const lx=W-RM+70+(i-1)*36, mid=(g0[1]+t[1])/2, py=Math.max(g0[1]+80, Math.min(mid, t[1]-80));
+    body+=`<path d="M${t[0]+18},${t[1]} H${lx} V${g0[1]} H${g0[0]+18}" fill="none" stroke="#1f5fd6" stroke-width="6" stroke-dasharray="4 14" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M${g0[0]+38},${g0[1]-12} L${g0[0]+20},${g0[1]} L${g0[0]+38},${g0[1]+12}" fill="none" stroke="#1f5fd6" stroke-width="5" stroke-linecap="round"/>
+      <rect x="${W-RM+10}" y="${py-58}" width="${RM-24}" height="116" rx="16" fill="#fff" stroke="#1f5fd6" stroke-width="3"/>
+      <text x="${W-RM/2-2}" y="${py-24}" text-anchor="middle" font-size="21" font-weight="900" fill="#1f5fd6">LoRa · ${esc(p.x.name)} ↔ GTX</text>
+      <text x="${W-RM/2-2}" y="${py+6}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">Needs a clear line of sight</text>
+      <text x="${W-RM/2-2}" y="${py+28}" text-anchor="middle" font-size="16" font-weight="700" fill="#14202e">between the two antennas.</text>
+      <text x="${W-RM/2-2}" y="${py+48}" text-anchor="middle" font-size="13" fill="#3a4a5c">Mount high, clear of bins and steel.</text>`; });
   return `<svg viewBox="0 0 ${W} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" style="width:100%;height:auto;display:block">${body}</svg>`;
 }
+/* LoRa antenna: base at (cx,cy), whip straight up, radio arcs at the tip */
+const ANT_H=74;
+function loraAnt(cx,cy,c){ return `<g transform="translate(${cx},${cy})"><rect x="-13" y="-14" width="26" height="16" rx="3" fill="#14202e"/>
+  <path d="M0,-12 V-62" stroke="#14202e" stroke-width="6" stroke-linecap="round"/><circle cx="0" cy="-64" r="6" fill="${c}"/>
+  ${[14,24].map((r,k)=>`<path d="M${-r*0.7},${-64-r*0.7} A${r},${r} 0 0 1 ${r*0.7},${-64-r*0.7}" fill="none" stroke="${c}" stroke-width="3.5" stroke-linecap="round" opacity="${1-k*0.3}"/>`).join("")}</g>`; }
+let LORA=null;   // set while drawing a unit panel: {color}; systemDevSVG1 then draws the antenna and reports where it is
 /* a 24 VDC feed with no PSDC on the order */
 function devPwrTag(){ const W=150,H=96;
   return {w:W,h:H,pos:{mV:[52,22,-1],pV:[98,22,-1]},b:`<rect x="4" y="12" width="${W-8}" height="${H-20}" rx="10" fill="#fff" stroke="#14202e" stroke-width="2.5" stroke-dasharray="7 5"/>
@@ -2169,6 +2208,10 @@ function systemDevSVG1(forReport=false){
       `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } });
   if(devs.c100){ const p=Pt("c100","earth"); if(p){ wg+=lead(p[0],p[1],p[0],p[1]+46,"green")+dot(p[0],p[1],"green")+
       `<path d="M${p[0]-12},${p[1]+48}h24M${p[0]-8},${p[1]+53}h16M${p[0]-4},${p[1]+58}h8" stroke="#14202e" stroke-width="2"/>`; (keyMap["⏚"]=keyMap["⏚"]||new Set()).add("green"); } }
+  // ---- LoRa antenna just above Expansion port 2 (unit panels only) ----
+  let antTop=null;
+  if(LORA && devs.ltx && devs.ltx.antX!=null){ const ax=place.ltx[0]+devs.ltx.antX, ay=place.ltx[1]+6;
+    antTop=ay-ANT_H-24; busy.push([ax-40,antTop,Wd-ax+60,ay-antTop]); LORA.at=[ax,ay]; }   // keep the key off the antenna and off the link that leaves it to the right
   // ---- color key, about the size of the PSDC, in the emptiest spot beside the drawing ----
   {
     // only the installer's own wire (from "Define your wire"); factory cables, earth and AC leads are labelled where they land
@@ -2181,7 +2224,10 @@ function systemDevSVG1(forReport=false){
       let spot=null;
       for(let yy=Math.round(y*0.3); yy+KH<y && !spot; yy+=10){ if(free(10,yy)) spot=[10,yy]; else if(free(Wd-KW-10,yy)) spot=[Wd-KW-10,yy]; }
       for(let yy=10; yy+KH<y && !spot; yy+=10){ for(let xx=10; xx+KW<Wd && !spot; xx+=20) if(free(xx,yy)) spot=[xx,yy]; }
-      if(!spot){ spot=[Wd+10, Math.round(y*0.35)]; Wd+=KW+20; }
+      if(!spot){ const x0=Wd+10; Wd+=KW+20;   // a new column on the right, still clear of the LoRa antenna and its link
+        for(let yy=Math.round(y*0.35); yy+KH<y && !spot; yy+=10) if(free(x0,yy)) spot=[x0,yy];
+        for(let yy=10; yy+KH<y && !spot; yy+=10) if(free(x0,yy)) spot=[x0,yy];
+        if(!spot) spot=[x0, Math.round(y*0.35)]; }
       const [kx,ky]=spot;
       let k=`<g transform="translate(${kx},${ky}) scale(${KS})"><rect width="${kw}" height="${kh}" rx="10" fill="#fff" stroke="#9aa3ad" stroke-width="1.8"/>
         <text x="14" y="29" font-size="16" font-weight="900" fill="#14202e">Wire colors</text>`;
@@ -2195,6 +2241,9 @@ function systemDevSVG1(forReport=false){
   }
   Object.keys(devs).forEach(id=>{ if(devs[id].over){ const [ox,oy]=place[id]; tg+=`<g transform="translate(${ox},${oy})">${devs[id].over}</g>`; } });
   const style = 'style="width:100%;height:auto;display:block"';
+  if(LORA && LORA.at){ tg+=loraAnt(LORA.at[0],LORA.at[1],LORA.color);
+    if(antTop<6){ const dy=6-antTop; LORA.at[1]+=dy; y+=dy;
+      return `<svg viewBox="0 0 ${Wd} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" ${style}><g transform="translate(0,${dy})">${g}${wg}${sg}${tg}</g></svg>`; } }
   return `<svg viewBox="0 0 ${Wd} ${y}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" ${style}>${g}${wg}${sg}${tg}</svg>`;
 }
 function devTerms(){
@@ -2293,19 +2342,20 @@ function rConfigure(){
   <p class="sub">${radar?"Still on the bench: power up, set up each sensor, and check that it reads.":"Set each SSB-100's bin letter, then set up the BT260."}</p>
   ${(foundPages||[]).length?`<div class="card"><h3>Setup tools</h3>${foundPages.map(p=>`<button class="linkbtn" style="width:100%" data-openpage="${p.file}" data-name="${esc(p.name)}">Open ${esc(p.name)} <span>›</span></button>`).join("")}</div>`:""}
   ${fams.map(f=>{ const url=CONFIG.SETUP_LINKS[f], mine=S.sensors.filter(s=>P[s.sku].family===f);
-    return `<div class="card"><div class="sensorhead">${famPic(SENSOR_ROW.find(r=>r.fam===f)||{icon:"radar"})}<div class="grow"><b>${NAMES[f]}</b></div></div>
-      ${url && typeof url==="object"
-          ? [...new Set(mine.map(s=>P[s.sku].proto))].filter(pr=>url[pr]).map(pr=>`<a class="linkbtn" href="${url[pr]}" data-pdf="${url[pr]}" data-pdfname="${NAMES[f]} ${PROTO_LABEL[pr]} setup" data-guide="${f}_${pr}">Open ${NAMES[f]} ${PROTO_LABEL[pr]} Bluetooth setup guide <span>›</span></a>`).join("")
-          : url?`<button class="linkbtn" style="width:100%" data-opensetup="${f}">Open ${NAMES[f]} setup guide <span>›</span></button>`
-           :`<div class="linkbtn disabled">${NAMES[f]} setup guide coming soon</div>`}
+    const G=!url?[]: typeof url==="object"
+      ? [...new Set(mine.map(s=>P[s.sku].proto))].filter(pr=>url[pr]).map(pr=>[url[pr],`${NAMES[f]} ${PROTO_LABEL[pr]} setup`,`${f}_${pr}`])
+      : [[url,`${NAMES[f]} setup`,f]];
+    return `<div class="card"><div class="sensorhead">${famPic(SENSOR_ROW.find(r=>r.fam===f)||{icon:"radar"})}<div class="grow"><b>${NAMES[f]}</b></div>
+        ${G.length?`<a class="ghlink" href="${G[0][0]}" data-pdf="${G[0][0]}" data-pdfname="${esc(G[0][1])}" data-guide="${G[0][2]}">Setup guide ›</a>`:""}</div>
+      ${G.length?G.map(([u,nm,id])=>`${G.length>1?`<div class="muted" style="font-size:13px;font-weight:700;margin-top:10px">${esc(nm)} guide</div>`:""}${guideSlider(u,nm)}`).join("")
+          :`<div class="linkbtn disabled">${NAMES[f]} setup guide coming soon</div>`}
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || (bt?"":`<div class="callout warn">No sensors on this order.</div>`)}
   ${bt?binTracSetupCard():""}
   ${has("c50")?c50SetupCard():""}
-  ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div></div>
-    <button class="linkbtn" style="width:100%" data-opensetup="c100">Open C-100 setup guide <span>›</span></button>
+  ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div><button class="ghlink" data-opensetup="c100">Setup guide ›</button></div>
+    ${guideSlider(CONFIG.SETUP_LINKS.c100,"C-100 setup")}
     <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
-  ${setupFormCard()}
   <div class="card"><h3>Bench test</h3>
     ${radar?chk("b_power","Power on: 24 VDC at every sensor."):""}
     ${has("ltx")?chk("b_ltx","LTX powers up."):""}
@@ -2377,6 +2427,26 @@ function problemsCard(){
     <ol class="probs">${PROBLEMS.map((p,i)=>`<li><b>${p[0]}</b> ${p[1]}${i===2?`<img src="${LOS_IMG}" alt="LTX radios: not line of sight (trees in the way) vs. line of sight">`:""}</li>`).join("")}</ol></div>`;
 }
 const SETUP_FORM="https://www.cognitoforms.com/BinMaster/BinCloudSetupForLocalOperators";
+function bincloudStartCard(){
+  return `<div class="card"><h3>BinCloud setup form</h3>
+    <p class="muted" style="margin:0 0 8px">BinMaster needs the <b>vessel dimensions</b> for every bin (height, diameter, and cone or hopper) to set up BinCloud. Send the form to whoever has them.</p>
+    <label class="f" for="f_formEmail">Email the BinCloud setup form to</label>
+    <div class="vrow"><div class="grow"><input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com"></div>
+      <button class="btn primary" id="formSend" style="flex:none;margin-bottom:2px">Send</button></div>
+    <p class="muted" id="formStatus" style="margin:6px 0 0;min-height:1em;font-size:13px"></p>
+    <a class="linkbtn" href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink">Or open the form myself <span>↗</span></a>
+    <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Setup form submitted</span></label></div>`;
+}
+function sendSetupForm(){
+  const to=(document.getElementById("f_formEmail").value||"").trim(), st=document.getElementById("formStatus");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ st.textContent="Type a valid email address first."; return; }
+  S.job.formEmail=to; save();
+  const site=[S.job.customer,S.job.site].filter(Boolean).join(" · ");
+  const sub=`BinCloud setup form${site?" — "+site:""}`;
+  const body=`Hello,\n\nTo set up BinCloud${site?" for "+site:""}, BinMaster needs a few details, including the dimensions of each vessel (height, diameter, and cone or hopper).\n\nPlease fill out the BinCloud setup form here:\n${SETUP_FORM}\n\nThank you${S.job.installerEmail?",\n"+S.job.installerEmail:""}`;
+  location.href=`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;
+  st.textContent="Opening your mail app…"; track("setup_form_email");
+}
 function setupFormCard(){
   return `<div class="card"><h3>BinCloud software setup</h3>
     <p class="muted" style="margin:0 0 10px">Fill out this form so BinMaster can set up BinCloud for this site.</p>
@@ -2987,6 +3057,32 @@ function renderGuide(){
 }
 function doPrint(){ track("print_guide",{sensors:S.sensors.length}); const m=S.mode; S.mode="scroll"; window._printing=true; render(); window._printing=false; setTimeout(()=>{window.print(); S.mode=m; render();},50); }
 
+/* ---------- Setup guide slider: swipe through the guide's pages right on the configure page ---------- */
+const GPAGES={};   // url -> [jpeg data URLs]
+function guideSlider(url,name){
+  if(!/\.pdf($|[?#])/i.test(url)) return `<iframe class="gframe" src="${url}" title="${esc(name)}" loading="lazy"></iframe>`;
+  const id="gs"+Math.abs([...url].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7));
+  const pages=GPAGES[url];
+  return `<div class="gslide" id="${id}" data-gslide="${url}" aria-label="${esc(name)} guide">${pages?pages.map((p,i)=>`<img src="${p}" alt="${esc(name)} page ${i+1}">`).join(""):`<div class="pdfmsg">Loading the guide…</div>`}</div>
+    <div class="gnav"><button data-gprev="${id}" aria-label="Previous page">‹</button><span data-gcount="${id}">${pages?`1 / ${pages.length}`:""}</span><button data-gnext="${id}" aria-label="Next page">›</button></div>`;
+}
+async function fillGuideSliders(root){
+  root.querySelectorAll("[data-gprev],[data-gnext]").forEach(b=>b.onclick=()=>{ const el=document.getElementById(b.dataset.gprev||b.dataset.gnext); if(!el) return;
+    el.scrollBy({left:(b.dataset.gprev?-1:1)*el.clientWidth,behavior:"smooth"}); });
+  for(const el of root.querySelectorAll("[data-gslide]")){
+    const cnt=root.querySelector(`[data-gcount="${el.id}"]`), upd=()=>{ const n=el.children.length; if(cnt&&n>0&&el.querySelector("img")) cnt.textContent=`${Math.round(el.scrollLeft/Math.max(1,el.clientWidth))+1} / ${n}`; };
+    el.onscroll=upd; el.onclick=e=>{ if(e.target.tagName==="IMG") openPdf(el.dataset.gslide,(el.getAttribute("aria-label")||"Setup").replace(/ guide$/,"")); };   // tap a page: full-screen guide
+    const url=el.dataset.gslide; if(GPAGES[url]) continue;
+    try{ const lib=await loadPdfJs(), doc=await lib.getDocument(url).promise, out=[], w=Math.min(900,(el.clientWidth||340)*Math.min(window.devicePixelRatio||1,2.5));
+      for(let n=1;n<=doc.numPages;n++){ const pg=await doc.getPage(n), v1=pg.getViewport({scale:1}), vp=pg.getViewport({scale:w/v1.width});
+        const cv=document.createElement("canvas"); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
+        await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise; out.push(cv.toDataURL("image/jpeg",0.85)); }
+      GPAGES[url]=out;
+      document.querySelectorAll(`[data-gslide="${url}"]`).forEach(e=>{ e.innerHTML=out.map((p,i)=>`<img src="${p}" alt="Page ${i+1}">`).join(""); e.scrollLeft=0;
+        const c=document.querySelector(`[data-gcount="${e.id}"]`); if(c) c.textContent=`1 / ${out.length}`; });
+    }catch(e){ el.innerHTML=`<div class="pdfmsg">Couldn't show the guide here. Tap <b>Setup guide</b> above.</div>`; }
+  }
+}
 /* ---------- In-app setup tool ---------- */
 /* setup guide links for a sensor family, per protocol where there are several */
 function setupLinks(f){
@@ -3239,6 +3335,7 @@ function bind(){
   const nt=W.querySelector("#notes"); if(nt) nt.oninput=()=>{ S.notes=nt.value; save(); };
   const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
+  const fs=W.querySelector("#formSend"); if(fs) fs.onclick=sendSetupForm;
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
   W.querySelectorAll("[data-guide]").forEach(a=>a.onclick=e=>{ track("setup_open",{guide:a.dataset.guide});
     if(a.dataset.pdf){ e.preventDefault(); openPdf(a.dataset.pdf,a.dataset.pdfname||"Setup guide"); } });
@@ -3260,7 +3357,7 @@ function bind(){
   W.querySelectorAll("[data-goto]").forEach(b=>b.onclick=()=>go(+b.dataset.goto));
   W.querySelectorAll("[data-photoin]").forEach(el=>el.onchange=()=>{ if(el.files&&el.files[0]) savePhoto(el.dataset.photoin, el.files[0]); });
   W.querySelectorAll("[data-photodel]").forEach(b=>b.onclick=async()=>{ const s=findS(b.dataset.photodel); await PDB.del(s.id).catch(()=>{}); s.photo=false; s.photoPath=""; save(); render(); });
-  fillPhotos(W);
+  fillPhotos(W); fillGuideSliders(W);
   if(["start","done"].includes(STEPS[S.step].id)) loadBenchStats();
   W.querySelectorAll("[data-opensetup]").forEach(b=>b.onclick=()=>openSetup(b.dataset.opensetup));
   const mb=W.querySelector("#mailBtn2"); if(mb) mb.onclick=openMail;
