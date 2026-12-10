@@ -1,4 +1,4 @@
-<!-- Version 73 — BST Installer App -->
+<!-- Version 74 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -306,17 +306,30 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .gnav{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--mute)}
 .gnav button{border:1px solid var(--line);background:#fff;border-radius:999px;width:34px;height:34px;font-size:18px;font-weight:800}
 .gslide.hs{align-items:flex-start}
-.gslide.ssl{gap:12px;align-items:flex-start;padding:2px 2px 6px;scroll-snap-type:x mandatory}
-.gslide.ssl>.sslide{flex:0 0 74%;max-width:250px;margin:0;border:0;background:none;scroll-snap-align:start;position:relative}
-.sframe{border:3px solid #5b5fc7;border-radius:16px;overflow:hidden;background:#fff;max-height:300px;display:flex;justify-content:center}
-.sframe img{width:100%;height:auto;max-height:294px;object-fit:contain;object-position:top;border-radius:0}
-.spart{font-size:11px;font-weight:800;color:#5b5fc7;text-transform:uppercase;letter-spacing:.03em;margin:0 0 4px 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scap{position:relative;margin:-26px 8px 0;background:#6b7fe3;color:#fff;border-radius:10px;padding:8px 10px;font-size:12.5px;line-height:1.35;
-  box-shadow:0 4px 10px rgba(40,50,120,.3);border:2px solid #fff}
-.scap b{display:block;font-size:13.5px;margin-bottom:3px}
-.scap ul{margin:0;padding-left:16px}.scap li{margin:1px 0}
-.sslide.tip .sframe{border-color:#e0a106}.sslide.tip .scap{background:#c98a00}
-.sslide.intro .sframe{border-color:#c62828}.sslide.intro .scap{background:#c62828}
+.sswrap{position:relative;margin:10px 0 2px}
+.ssl{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 0 2px}
+.ssl::-webkit-scrollbar{display:none}
+.sslide{flex:0 0 calc((100% - 18px)/4);scroll-snap-align:start;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
+.sframe{border:2px solid #5b5fc7;border-radius:9px;overflow:hidden;background:#fff;display:flex;justify-content:center;aspect-ratio:0.66}
+.sframe img{width:100%;height:100%;object-fit:contain;object-position:top}
+.scap{position:relative;margin:-14px 3px 0;background:#6b7fe3;color:#fff;border-radius:6px;padding:4px 5px;font-size:9.5px;line-height:1.2;border:1.5px solid #fff;
+  box-shadow:0 2px 6px rgba(40,50,120,.3);min-height:42px}
+.scap b{display:block;font-size:10px}
+.scap span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sslide.tip .sframe{border-color:#e0a106}.sslide.tip .scap,.stepbox.tip .scap{background:#c98a00}
+.sslide.intro .sframe{border-color:#c62828}.sslide.intro .scap,.stepbox.intro .scap{background:#c62828}
+.ssarr{position:absolute;top:28%;width:34px;height:54px;border:0;border-radius:10px;background:rgba(255,255,255,.92);color:#1e9be8;font-size:40px;font-weight:900;
+  line-height:50px;box-shadow:0 2px 10px rgba(0,0,0,.2);padding:0}
+.ssarr.r{right:-6px}.ssarr.l{left:-6px}.ssarr[hidden]{display:none}
+.sscount{text-align:center;font-size:12px;color:var(--mute);margin-top:4px}
+.stepbox{max-width:380px;padding:12px}
+.stephd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#5b5fc7;text-transform:uppercase;margin-bottom:6px}
+.stepx{border:0;background:#eef0f6;border-radius:999px;width:32px;height:32px;font-size:15px}
+.sframe.big{aspect-ratio:auto;max-height:52vh;border-width:3px;border-radius:14px}.sframe.big img{max-height:52vh;height:auto}
+.scap.big{margin:-22px 8px 0;font-size:14px;padding:9px 11px;min-height:0;border-radius:10px;border-width:2px}
+.scap.big b{font-size:15px;margin-bottom:3px}.scap.big ul{margin:0;padding-left:18px}
+.stepnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;font-size:13px;color:var(--mute)}
+.stepnav .btn{flex:1}
 .sdone{margin-top:5px;padding-top:5px;border-top:1px solid rgba(255,255,255,.5);font-weight:700}.gslide.hs iframe{border:0;height:300px;width:100%}
 .gframe{width:100%;height:460px;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#fff}
 .ghlink{flex:none;font-size:13px;font-weight:800;color:var(--accent-ink,#b35c00);text-decoration:none;border:1.5px solid var(--accent);border-radius:999px;padding:6px 10px;background:#fff7ec}
@@ -469,7 +482,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "73"
+  APP_VERSION: "74"
 };
 
 /* =========================================================
@@ -3076,18 +3089,36 @@ function doPrint(){ track("print_guide",{sensors:S.sensors.length}); const m=S.m
 /* ---------- Setup guide slider: swipe through the guide's pages right on the configure page ---------- */
 const GPAGES={};   // url -> [jpeg data URLs]
 /* step slider: one phone screen per step with its instructions, built from the setup PDFs (guides/guides.js) */
+const SSL={};   // slider id -> guide, for the enlarged view
+function stepHead(G,i){ const x=G.steps[i], N=G.steps.filter(y=>y.kind==="step").length, n=G.steps.slice(0,i+1).filter(y=>y.kind==="step").length;
+  return x.kind==="step"?[`Step ${n}/${N}`,x.title]:x.kind==="tip"?["💡 Tip",x.title]:["✔ Start",x.title]; }
 function stepSlider(url,G){
-  const id="ss"+Math.abs([...url].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7));
-  const N=G.steps.filter(x=>x.kind==="step").length; let k=0;
-  const slides=G.steps.map(x=>{ const n=x.kind==="step"?++k:0;
-    const head=x.kind==="step"?`Step ${n}/${N}: ${esc(x.title)}`:x.kind==="tip"?`💡 Tip: ${esc(x.title)}`:`✔ ${esc(x.title)}`;
-    return `<figure class="sslide ${x.kind}">
-      ${x.part?`<div class="spart">${esc(x.part)}</div>`:""}
-      <div class="sframe"><img src="${x.img}" alt="${esc(x.title)}" loading="lazy"></div>
-      <figcaption class="scap"><b>${head}</b>${x.lines.length?`<ul>${x.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}
-        ${x.done?`<div class="sdone">✓ ${esc(x.done)}</div>`:""}</figcaption></figure>`; }).join("");
-  return `<div class="gslide ssl" id="${id}" aria-label="${esc(G.title)}">${slides}</div>
-    <div class="gnav"><button data-gprev="${id}" aria-label="Previous step">‹</button><span data-gcount="${id}">1 / ${G.steps.length}</span><button data-gnext="${id}" aria-label="Next step">›</button></div>`;
+  const id="ss"+Math.abs([...url].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)); SSL[id]=G;
+  const slides=G.steps.map((x,i)=>{ const [a,b]=stepHead(G,i);
+    return `<button class="sslide ${x.kind}" data-sstep="${id}:${i}" aria-label="${esc(a+": "+b)}">
+      <div class="sframe"><img src="${x.img}" alt="" loading="lazy"></div>
+      <div class="scap"><b>${esc(a)}</b><span>${esc(b)}</span></div></button>`; }).join("");
+  return `<div class="sswrap"><div class="ssl" id="${id}" aria-label="${esc(G.title)}">${slides}</div>
+      <button class="ssarr l" data-gprev="${id}" aria-label="Previous steps" hidden>‹</button>
+      <button class="ssarr r" data-gnext="${id}" aria-label="More steps">›</button></div>
+    <div class="sscount" data-gcount="${id}">Steps 1–${Math.min(4,G.steps.length)} of ${G.steps.length} · tap a step to enlarge</div>`;
+}
+/* enlarged step: full picture and instructions, with previous / next */
+function openStep(id,i){
+  const G=SSL[id]; if(!G) return; const x=G.steps[i], [a,b]=stepHead(G,i);
+  let m=document.getElementById("stepModal");
+  if(!m){ m=document.createElement("div"); m.id="stepModal"; m.className="modal"; m.style.zIndex=85; document.body.appendChild(m);
+    m.onclick=e=>{ if(e.target===m) m.classList.add("hidden"); }; }
+  m.classList.remove("hidden");
+  m.innerHTML=`<div class="modalbox stepbox ${x.kind}">
+    <div class="stephd">${x.part?`<span>${esc(x.part)}</span>`:"<span></span>"}<button class="stepx" aria-label="Close">✕</button></div>
+    <div class="sframe big"><img src="${x.img}" alt="${esc(b)}"></div>
+    <div class="scap big"><b>${esc(a)}: ${esc(b)}</b>${x.lines.length?`<ul>${x.lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`:""}${x.done?`<div class="sdone">✓ ${esc(x.done)}</div>`:""}</div>
+    <div class="stepnav"><button class="btn ghost" ${i?"":"disabled"} data-sgo="${i-1}">‹ Back</button><span>${i+1} / ${G.steps.length}</span>
+      <button class="btn primary" data-sgo="${i+1<G.steps.length?i+1:-1}">${i+1<G.steps.length?"Next ›":"Done"}</button></div></div>`;
+  m.querySelector(".stepx").onclick=()=>m.classList.add("hidden");
+  m.querySelectorAll("[data-sgo]").forEach(bt=>bt.onclick=()=>{ const n=+bt.dataset.sgo; if(n<0){ m.classList.add("hidden"); return; } openStep(id,n);
+    const el=document.getElementById(id), c=el&&el.children[n]; if(c) el.scrollTo({left:c.offsetLeft-el.offsetLeft-(el.clientWidth-c.offsetWidth)*0}); });
 }
 function guideSlider(url,name){
   const G=(window.BST_GUIDES||{})[decodeURIComponent(url.split("/").pop())];
@@ -3134,12 +3165,17 @@ async function fillPageSliders(root){
 async function fillGuideSliders(root){
   fillPageSliders(root);
   root.querySelectorAll("[data-gprev],[data-gnext]").forEach(b=>b.onclick=()=>{ const el=document.getElementById(b.dataset.gprev||b.dataset.gnext); if(!el) return;
-    const c=el.children[0], step=c?c.getBoundingClientRect().width+parseFloat(getComputedStyle(el).columnGap||0):el.clientWidth;
+    const c=el.children[0], step=el.classList.contains("ssl")?el.clientWidth+6
+      :c?c.getBoundingClientRect().width+parseFloat(getComputedStyle(el).columnGap||0):el.clientWidth;
     el.scrollBy({left:(b.dataset.gprev?-1:1)*step,behavior:"smooth"}); });
-  root.querySelectorAll(".ssl").forEach(el=>{ const cnt=root.querySelector(`[data-gcount="${el.id}"]`);
-    el.onscroll=()=>{ const c=el.children[0]; if(!c||!cnt) return; const w=c.getBoundingClientRect().width+12;
-      const i=Math.min(el.children.length-1, el.scrollLeft+el.clientWidth>=el.scrollWidth-4?el.children.length-1:Math.round(el.scrollLeft/w));
-      cnt.textContent=`${i+1} / ${el.children.length}`; }; });
+  root.querySelectorAll("[data-sstep]").forEach(b=>b.onclick=()=>{ const [id,i]=b.dataset.sstep.split(":"); openStep(id,+i); });
+  root.querySelectorAll(".ssl").forEach(el=>{ const cnt=root.querySelector(`[data-gcount="${el.id}"]`), n=el.children.length,
+      L=root.querySelector(`[data-gprev="${el.id}"]`), R=root.querySelector(`[data-gnext="${el.id}"]`);
+    const upd=()=>{ const c=el.children[0]; if(!c) return; const w=c.getBoundingClientRect().width+6;
+      const a=Math.round(el.scrollLeft/w), atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth-4, first=atEnd?Math.max(0,n-4):a;
+      if(cnt) cnt.textContent=`Steps ${first+1}–${Math.min(n,first+4)} of ${n} · tap a step to enlarge`;
+      if(L) L.hidden=el.scrollLeft<4; if(R) R.hidden=atEnd; };
+    el.onscroll=upd; upd(); });
   for(const el of root.querySelectorAll("[data-gslide]")){
     const cnt=root.querySelector(`[data-gcount="${el.id}"]`), upd=()=>{ const n=el.children.length; if(cnt&&n>0&&el.querySelector("img")) cnt.textContent=`${Math.round(el.scrollLeft/Math.max(1,el.clientWidth))+1} / ${n}`; };
     el.onscroll=upd; el.onclick=e=>{ if(e.target.tagName==="IMG") openPdf(el.dataset.gslide,(el.getAttribute("aria-label")||"Setup").replace(/ guide$/,"")); };   // tap a page: full-screen guide
