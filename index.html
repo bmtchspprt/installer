@@ -1,4 +1,4 @@
-<!-- Version 77 — BST Installer App -->
+<!-- Version 80 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -290,6 +290,16 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .photobtn{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--accent);border-radius:12px;
   padding:14px;font-weight:700;background:#fffaf2;cursor:pointer;margin-top:10px}
 .photo{position:relative;margin-top:10px}
+.bcf h3{margin:0 0 4px}.bcf1 .muted{font-size:14px}
+.bcf2{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;margin-top:8px}
+.bcf2 .f{grid-column:1/-1;margin:0}.bcf2 input[type=email]{margin:0}.bcf2 .bcfor{font-size:14px}.bcf2 .check{margin:0;padding:0;border:0}
+#formStatus{margin:4px 0 0;font-size:13px}#formStatus:empty{display:none}
+@media (min-width:800px){
+  .bcf1{display:flex;align-items:baseline;gap:12px}.bcf1 h3{margin:0;white-space:nowrap}
+  .bcf2{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .bcf2 .f{white-space:nowrap;flex:none;font-size:14px}.bcf2 input[type=email]{flex:1;min-width:180px}
+  .bcf2 .btn,.bcf2 .bcfor,.bcf2 .check{flex:none;white-space:nowrap}
+}
 .vrow{display:flex;gap:10px;align-items:flex-end}.vrow .grow{flex:1;min-width:0}
 .vname{flex:1 1 50%;min-width:0}.vname input{margin-bottom:0}
 .vpic{flex:1 1 50%;min-width:0;min-height:64px;border:2px dashed var(--accent);border-radius:12px;background:#fffaf2;display:flex;flex-direction:column;
@@ -484,7 +494,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "77"
+  APP_VERSION: "80"
 };
 
 /* =========================================================
@@ -827,12 +837,12 @@ function rStart(){
         <input id="f_site" type="text" name="address-level2" autocomplete="address-level2" list="dl_site" data-job="site" value="${esc(S.job.site)}" placeholder="Town or site">${dl("site")}</div>
     </div>
   </form>
+  ${bincloudStartCard()}
   <div class="card"><h3>Define your wire</h3>
     <p class="muted" style="margin:0 0 6px">Bringing wire to this install? Define your colors here so we can cook up a custom diagram.</p>
     ${["pwr","gnd","rs_a","rs_b","shld"].map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.mywire[r], `data-mywire="${r}"`)).join("")}
     ${dupWarn(["pwr","gnd","rs_a","rs_b","shld"].map(r=>S.mywire[r]))}
   </div>
-  ${bincloudStartCard()}
   ${S.sensors.length||Object.keys(S.qty).length?`<button class="btn ghost sm noprint" id="resetBtn">Start a new install (clears this one)</button>`:""}`;
 }
 
@@ -2458,15 +2468,17 @@ function problemsCard(){
     <ol class="probs">${PROBLEMS.map((p,i)=>`<li><b>${p[0]}</b> ${p[1]}${i===2?`<img src="${LOS_IMG}" alt="LTX radios: not line of sight (trees in the way) vs. line of sight">`:""}</li>`).join("")}</ol></div>`;
 }
 const SETUP_FORM="https://www.cognitoforms.com/BinMaster/BinCloudSetupForLocalOperators";
-function bincloudStartCard(){
-  return `<div class="card"><h3>BinCloud setup form</h3>
-    <p class="muted" style="margin:0 0 8px">BinMaster needs the <b>vessel dimensions</b> for every bin (height, diameter, and cone or hopper) to set up BinCloud. Send the form to whoever has them.</p>
-    <label class="f" for="f_formEmail">Email the BinCloud setup form to</label>
-    <div class="vrow"><div class="grow"><input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com"></div>
-      <button class="btn primary" id="formSend" style="flex:none;margin-bottom:2px">Send</button></div>
-    <p class="muted" id="formStatus" style="margin:6px 0 0;min-height:1em;font-size:13px"></p>
-    <p style="margin:2px 0 4px;font-size:14px">Or <a href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink">open the form</a> and fill it out yourself.</p>
-    <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Setup form submitted</span></label></div>`;
+function bincloudStartCard(){   // desktop: two lines; phone: stacked
+  return `<div class="card bcf">
+    <div class="bcf1"><h3>BinCloud setup form</h3><span class="muted">Please define your bin dimensions (height, diameter, etc) here.</span></div>
+    <div class="bcf2">
+      <label class="f" for="f_formEmail">Email the form to</label>
+      <input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com">
+      <button class="btn primary" id="formSend">Send</button>
+      <span class="bcfor"><a href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink">BinCloud Form</a></span>
+      <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Submitted</span></label>
+    </div>
+    <p class="muted" id="formStatus"></p></div>`;
 }
 function sendSetupForm(){
   const to=(document.getElementById("f_formEmail").value||"").trim(), st=document.getElementById("formStatus");
