@@ -1,4 +1,4 @@
-<!-- Version 75 — BST Installer App -->
+<!-- Version 76 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -309,7 +309,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .sswrap{position:relative;margin:10px 0 2px}
 .ssl{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 0 2px}
 .ssl::-webkit-scrollbar{display:none}
-.sslide{flex:0 0 calc((100% - 16px)/3);scroll-snap-align:start;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
+.sslide{flex:0 0 calc((100% - 8px)/2);scroll-snap-align:start;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
 .sframe{border:2px solid #5b5fc7;border-radius:9px;overflow:hidden;background:#fff;display:flex;justify-content:center;aspect-ratio:0.66}
 .sframe img{width:100%;height:100%;object-fit:contain;object-position:top}
 .scap{position:relative;margin:-16px 4px 0;background:#6b7fe3;color:#fff;border-radius:7px;padding:5px 6px;font-size:11px;line-height:1.2;border:1.5px solid #fff;
@@ -321,6 +321,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .ssarr{position:absolute;top:28%;width:34px;height:54px;border:0;border-radius:10px;background:rgba(255,255,255,.92);color:#1e9be8;font-size:40px;font-weight:900;
   line-height:50px;box-shadow:0 2px 10px rgba(0,0,0,.2);padding:0}
 .ssarr.r{right:-6px}.ssarr.l{left:-6px}.ssarr[hidden]{display:none}
+@media (min-width:600px){.sslide{flex-basis:calc((100% - 16px)/3)}}   /* tablets and desktop: 3 across */
 .sscount{text-align:center;font-size:12px;color:var(--mute);margin-top:4px}
 .stepbox{max-width:380px;padding:12px}
 .stephd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#5b5fc7;text-transform:uppercase;margin-bottom:6px}
@@ -482,7 +483,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "75"
+  APP_VERSION: "76"
 };
 
 /* =========================================================
@@ -3101,7 +3102,7 @@ function stepSlider(url,G){
   return `<div class="sswrap"><div class="ssl" id="${id}" aria-label="${esc(G.title)}">${slides}</div>
       <button class="ssarr l" data-gprev="${id}" aria-label="Previous steps" hidden>‹</button>
       <button class="ssarr r" data-gnext="${id}" aria-label="More steps">›</button></div>
-    <div class="sscount" data-gcount="${id}">Steps 1–${Math.min(3,G.steps.length)} of ${G.steps.length} · tap a step to enlarge</div>`;
+    <div class="sscount" data-gcount="${id}">Steps 1–${Math.min(2,G.steps.length)} of ${G.steps.length} · tap a step to enlarge</div>`;
 }
 /* enlarged step: full picture and instructions, with previous / next */
 function openStep(id,i){
@@ -3172,8 +3173,8 @@ async function fillGuideSliders(root){
   root.querySelectorAll(".ssl").forEach(el=>{ const cnt=root.querySelector(`[data-gcount="${el.id}"]`), n=el.children.length,
       L=root.querySelector(`[data-gprev="${el.id}"]`), R=root.querySelector(`[data-gnext="${el.id}"]`);
     const upd=()=>{ const c=el.children[0]; if(!c) return; const w=c.getBoundingClientRect().width+8;
-      const a=Math.round(el.scrollLeft/w), atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth-4, first=atEnd?Math.max(0,n-3):a;
-      if(cnt) cnt.textContent=`Steps ${first+1}–${Math.min(n,first+3)} of ${n} · tap a step to enlarge`;
+      const a=Math.round(el.scrollLeft/w), atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth-4, per=Math.max(1,Math.round((el.clientWidth+8)/w)), first=atEnd?Math.max(0,n-per):a;
+      if(cnt) cnt.textContent=`Steps ${first+1}–${Math.min(n,first+per)} of ${n} · tap a step to enlarge`;
       if(L) L.hidden=el.scrollLeft<4; if(R) R.hidden=atEnd; };
     el.onscroll=upd; upd(); });
   for(const el of root.querySelectorAll("[data-gslide]")){
