@@ -1,4 +1,4 @@
-<!-- Version 80 — BST Installer App -->
+<!-- Version 81 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -322,7 +322,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .sslide{flex:0 0 calc((100% - 8px)/2);scroll-snap-align:start;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
 .sframe{border:2px solid #5b5fc7;border-radius:9px;overflow:hidden;background:#fff;display:flex;justify-content:center;aspect-ratio:0.66}
 .sframe img{width:100%;height:100%;object-fit:contain;object-position:top}
-.sswrap.sq .sframe{aspect-ratio:1}.sswrap.sq .sframe img{object-fit:contain;object-position:center}
+.sswrap.sq .sframe{aspect-ratio:1}.sswrap.wide .sframe{aspect-ratio:1.45}.sswrap.wide .sframe img{object-position:center}.sswrap.sq .sframe img{object-fit:contain;object-position:center}
 .scap{position:relative;margin:-16px 4px 0;background:#6b7fe3;color:#fff;border-radius:7px;padding:5px 6px;font-size:11px;line-height:1.2;border:1.5px solid #fff;
   box-shadow:0 2px 6px rgba(40,50,120,.3);min-height:42px}
 .scap b{display:block;font-size:11.5px}
@@ -333,6 +333,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
   line-height:50px;box-shadow:0 2px 10px rgba(0,0,0,.2);padding:0}
 .ssarr.r{right:-6px}.ssarr.l{left:-6px}.ssarr[hidden]{display:none}
 @media (min-width:600px){.sswrap,.sscount{max-width:480px}.sslide{flex-basis:calc((100% - 16px)/3)}}   /* tablets and desktop: 3 across, about a third the height */
+.ghrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-weight:800;font-size:14px}
 .sscount{text-align:center;font-size:12px;color:var(--mute);margin-top:4px}
 .stepbox{max-width:380px;padding:12px}
 .stephd{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:#5b5fc7;text-transform:uppercase;margin-bottom:6px}
@@ -494,7 +495,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "80"
+  APP_VERSION: "81"
 };
 
 /* =========================================================
@@ -2351,6 +2352,12 @@ function rBtWiring(){
 }
 
 /* C-50: each expansion console needs its own address (S1) and the right termination (S2) */
+/* quick-start sliders for the C-100: SmartBob console, radar console, or both */
+function c100Guides(){
+  const sb=has("smartbob"), rad=has("ncr")||has("cncr");
+  const g=[sb||!rad?["C-100-SB-Quick-Start.pdf","C-100-SB SmartBob console"]:null, rad?["C-100-R-Quick-Start.pdf","C-100-R radar console"]:null].filter(Boolean);
+  return g.map(([u,n])=>`<div class="ghrow"><span>${esc(n)} quick start</span><a class="ghlink" href="${u}" data-pdf="${u}" data-pdfname="${esc(n)} quick start" data-guide="${u}">Full guide ›</a></div>${guideSlider(u,n)}`).join("");
+}
 function c50SetupCard(){
   const tot=q("c50l")+q("c50r"), n=Math.min(5,tot), chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
   return `<div class="card"><div class="sensorhead">${icon("terminal")}<div class="grow"><b>C-50 expansion console${n>1?"s":""}</b></div></div>
@@ -2363,6 +2370,8 @@ function c50SetupCard(){
     <p style="margin:0 0 6px"><b>IN</b> on the C-50 at the end of the network cable. <b>OUT</b> on every other one.</p>
     ${chk("c50_addr","Every C-50 has its own address (S1)")}
     ${chk("c50_term","TERM set: IN at the end of the cable, OUT elsewhere")}
+    ${has("c100")||q("c50r")?`<div class="ghrow" style="margin-top:12px"><span>Add a C-50 to the C-100</span><a class="ghlink" href="C-100-Add-a-C-50.pdf" data-pdf="C-100-Add-a-C-50.pdf" data-pdfname="Add a C-50" data-guide="c50">Full guide ›</a></div>
+      ${guideSlider("C-100-Add-a-C-50.pdf","Add a C-50")}`:""}
   </div>`;
 }
 
@@ -2393,10 +2402,10 @@ function rConfigure(){
       ${mine.map(s=>`<label class="check"><input type="checkbox" data-sensor="${s.id}" data-k="configured" ${s.configured?"checked":""}><span>Configured: <b>${esc(s.vessel)||sensorLabel(s,S.sensors.indexOf(s))}</b></span></label>`).join("")}
     </div>`;}).join("") || (bt?"":`<div class="callout warn">No sensors on this order.</div>`)}
   ${bt?binTracSetupCard():""}
-  ${has("c50")?c50SetupCard():""}
   ${has("c100")?`<div class="card"><div class="sensorhead">${icon("display")}<div class="grow"><b>C-100 control console</b></div><button class="ghlink" data-opensetup="c100">Setup guide ›</button></div>
-    ${guideSlider(CONFIG.SETUP_LINKS.c100,"C-100 setup")}
+    ${c100Guides()}
     <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
+  ${has("c50")?c50SetupCard():""}
   <div class="card"><h3>Bench test</h3>
     ${radar?chk("b_power","Power on: 24 VDC at every sensor."):""}
     ${has("ltx")?chk("b_ltx","LTX powers up."):""}
@@ -3112,7 +3121,7 @@ function stepSlider(url,G){
     return `<button class="sslide ${x.kind}" data-sstep="${id}:${i}" aria-label="${esc(a+": "+b)}">
       <div class="sframe"><img src="${x.img}" alt="" loading="lazy"></div>
       <div class="scap"><b>${esc(a)}</b><span>${esc(b)}</span></div></button>`; }).join("");
-  const sq=/bindisc/i.test(url)?" sq":"";
+  const sq=/bindisc/i.test(url)?" sq":G.shape==="wide"?" wide":"";
   return `<div class="sswrap${sq}"><div class="ssl" id="${id}" aria-label="${esc(G.title)}">${slides}</div>
       <button class="ssarr l" data-gprev="${id}" aria-label="Previous steps" hidden>‹</button>
       <button class="ssarr r" data-gnext="${id}" aria-label="More steps">›</button></div>
