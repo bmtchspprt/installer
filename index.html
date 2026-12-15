@@ -1,4 +1,4 @@
-<!-- Version 83 — BST Installer App -->
+<!-- Version 84 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -272,6 +272,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .ordgrid>*{min-width:0}
 @media (max-width:699px){.ordcol .btcard .btg{grid-template-columns:1fr 40px}.ordcol .btcard .btin{width:40px;min-width:0;padding-left:2px;padding-right:2px}.ordcol .btcard{padding:6px}.ordcol .btcard .btg{gap:2px}
   .ordcol .tile{padding-left:4px;padding-right:4px}.ordcol .tile .qty{gap:4px}}
+.btanim{margin:8px 0;width:50%;min-width:200px}
 .bthint{font-size:11.5px;color:var(--mute);line-height:1.3;margin:6px 2px 0}
 @media (min-width:700px){.ordgrid{grid-template-columns:minmax(0,1fr) 210px}.ordmain .tiles,.ordmain .tiles.t3{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1100px){.ordmain .tiles{grid-template-columns:repeat(4,1fr)}.ordmain .tiles.t3{grid-template-columns:repeat(3,1fr)}}
@@ -516,7 +517,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "83"
+  APP_VERSION: "84"
 };
 
 /* =========================================================
@@ -538,9 +539,9 @@ const PRODUCTS = [
   {sku:"c100",        name:"C-100", variant:"BinMaster", family:"c100", group:"gateway", icon:"display"},
   {sku:"bintrac_ind", name:"BT260", variant:"BinTrac", family:"bintrac_ind", group:"gateway", icon:"display", part:"bintrac-bt260-front"},
   {sku:"tc100",       name:"TC-100", variant:"Junction", family:"tc100", group:"accessories", icon:"terminal", part:"tc-100"},
-  {sku:"psdc",        name:"PSDC", variant:"BinMaster", family:"psdc", group:"accessories", icon:"psu", part:"psdc"},
+  {sku:"psdc",        name:"PSDC-Power", variant:"BinMaster", family:"psdc", group:"accessories", icon:"psu", part:"psdc"},
   {sku:"bintrac_sum", name:"SSB-100", variant:"BinTrac", family:"bintrac_sum", group:"accessories", icon:"terminal", part:"bintrac-summing"},
-  {sku:"ps17",        name:"PS-17", variant:"BinTrac", family:"ps17", group:"accessories", icon:"psu"},
+  {sku:"ps17",        name:"PS-17-Power", variant:"BinTrac", family:"ps17", group:"accessories", icon:"psu"},
   {sku:"chiyu_bf430", name:"Chiyu BF-430", variant:"RS-485 to Ethernet", family:"chiyu", group:"accessories", icon:"chiyu", part:"chiyu-bf430"},
   {sku:"rs485_usb",   name:"485→USB", variant:"Adapter", family:"usb", group:"accessories", icon:"usb"},
   {sku:"c50l",        name:"C50-L", variant:"Connects directly to LTX", family:"c50", group:"accessories", icon:"c50"},
@@ -946,14 +947,14 @@ function rOrder(){
         <div class="pl">${one?f.name:PROTO_LABEL[proto]}</div>
         <div class="qty"><button data-dec="${k}" aria-label="fewer ${f.name} ${PROTO_LABEL[proto]||""}">−</button><b>${q(k)}</b><button data-inc="${k}" aria-label="more ${f.name} ${PROTO_LABEL[proto]||""}">+</button></div>
       </div>`).join("")}</div>
-    <div class="grouphdr">Display</div><div class="tiles">${T("c100")}</div>
+    <div class="grouphdr">Display & Network</div><div class="tiles">${T("ltx_cell")}${T("ltx_remote")}${T("c100")}</div>
     <div class="grouphdr">Power & accessories</div><div class="tiles">${["tc100","psdc","c50l","c50r","chiyu_bf430","rs485_usb"].map(T).join("")}</div>
   </div><div class="ordcol">
     <div class="grouphdr">BinTrac</div>${binTracAsk()}
     <div class="tiles">${["bintrac_ind","ps17","bintrac_sum"].map(T).join("")}</div>
     ${q("bintrac")?`<div class="bthint">BT260: up to 4 bins (A–D) each. PS-17: one per BT260 is best; one can power 3–4.</div>`:""}
     <div class="grouphdr">LTX & GTX</div>
-    <div class="tiles">${T("ltx_remote")}${T("ltx_cell")}</div>${unitAsk()}
+    <div class="tiles">${T("ltx_cell")}${T("ltx_remote")}</div>${unitAsk()}
   </div></div>`;
 }
 
@@ -1208,7 +1209,7 @@ function btAnimAnchor(){ const D=8, fx=[60,300];
 function binTracInstallCard(){
   const chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
   const ol=items=>`<ol style="margin:6px 0 8px;padding-left:20px;line-height:1.5">${items.map(t=>`<li>${t}</li>`).join("")}</ol>`;
-  const anim=(svg)=>`<div style="margin:8px 0">${svg}</div>`;
+  const anim=(svg)=>`<div class="btanim">${svg}</div>`;
   return `<div class="card"><h3>BinTrac: install the legs</h3>
     <div class="callout warn" style="margin:0 0 10px"><b>One leg at a time.</b> Unbolting more than one leg can let the bin tip.</div>
     <div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-bottom:6px">
