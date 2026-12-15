@@ -1,4 +1,4 @@
-<!-- Version 84 — BST Installer App -->
+<!-- Version 85 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -273,6 +273,13 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 @media (max-width:699px){.ordcol .btcard .btg{grid-template-columns:1fr 40px}.ordcol .btcard .btin{width:40px;min-width:0;padding-left:2px;padding-right:2px}.ordcol .btcard{padding:6px}.ordcol .btcard .btg{gap:2px}
   .ordcol .tile{padding-left:4px;padding-right:4px}.ordcol .tile .qty{gap:4px}}
 .btanim{margin:8px 0;width:50%;min-width:200px}
+.sswrap.anims .ssl{gap:10px;align-items:flex-start}.sswrap.anims,.sswrap.anims+.sscount{max-width:none}
+.aslide{flex:0 0 100%;scroll-snap-align:start;margin:0;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px;box-sizing:border-box}
+.aslide svg{display:block;width:100%;height:auto}
+.aslide .anum{font-size:11px;font-weight:800;color:var(--mute);margin:0 0 4px 2px}
+.aslide figcaption{font-size:13.5px;line-height:1.4;margin-top:6px}.aslide figcaption>b{display:block;font-size:14.5px;margin-bottom:2px}
+.aslide ul{margin:0;padding-left:18px}.aslide li{margin:2px 0}
+@media (min-width:700px){.aslide{flex-basis:calc((100% - 10px)/2)}}
 .bthint{font-size:11.5px;color:var(--mute);line-height:1.3;margin:6px 2px 0}
 @media (min-width:700px){.ordgrid{grid-template-columns:minmax(0,1fr) 210px}.ordmain .tiles,.ordmain .tiles.t3{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:1100px){.ordmain .tiles{grid-template-columns:repeat(4,1fr)}.ordmain .tiles.t3{grid-template-columns:repeat(3,1fr)}}
@@ -517,7 +524,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "84"
+  APP_VERSION: "85"
 };
 
 /* =========================================================
@@ -1063,8 +1070,6 @@ function binTracSetupCard(){
     <div style="display:flex;justify-content:flex-end"><button class="ghlink" data-sstep="${ssId("BT260-Quick-Setup.pdf")}:0">BT260 guide full size ›</button></div>
     ${guideSlider("BT260-Quick-Setup.pdf","BT260 quick setup")}
     <a class="linkbtn" href="${BINTRAC_MANUAL}" target="_blank" rel="noopener" style="margin-top:6px">Full BinTrac installation manual <span>↗</span></a>
-    ${chk("bt_dip","Bin letter set on every SSB-100")}
-    ${chk("bt_setup","BT260 set up (bins on, L.C. CAP and FULL entered)")}
   </div>`;
 }
 /* ---------- BinTrac bracket install: video, tools, and looping step animations (from HerdStar's install video) ---------- */
@@ -1208,45 +1213,34 @@ function btAnimAnchor(){ const D=8, fx=[60,300];
 /* How to install the BinTrac load cell brackets on the bin legs (BinTrac installation manual + HerdStar's install video) */
 function binTracInstallCard(){
   const chk=(k,t)=>`<label class="check"><input type="checkbox" data-check="${k}" ${S.checks[k]?"checked":""}><span>${t}</span></label>`;
-  const ol=items=>`<ol style="margin:6px 0 8px;padding-left:20px;line-height:1.5">${items.map(t=>`<li>${t}</li>`).join("")}</ol>`;
-  const anim=(svg)=>`<div class="btanim">${svg}</div>`;
+  const slides=[
+    ["The parts of the bracket", btParts(), ["The load cell hangs from the lifting bolt, and the C-channel adapter hangs from the load cell.","The C-channel adapter bolts to the bin leg. The A-frame sits on the pad."]],
+    ["Step 1: set the bracket", btAnimSet(), ["Clear dirt, ice and debris so the bracket sits flat on the pad.",
+        "Remove the bolts holding the leg to its footpad. Loosen the anchor bolt but leave it in; remove the footpad if it blocks lifting.",
+        "Set the C-channel adapter's top bolt so the C-channel is about <b>3/4 in.</b> from the bracket.",
+        "Set the bracket so its top is <b>3/8 in.</b> from the leg, with the C-channel adapter centered under the load cell. Square it up with the angle square."]],
+    ["Step 1: mark, drill and bolt", btAnimDrill(), ["Mark a line down the leg through the C-channel holes.",
+        "Drill a <b>1/4 in.</b> pilot hole at each mark, then open it up with the <b>1/2 in.</b> bit.",
+        "Bolt through from the C-channel side with the backing plate, washers and Nylock nuts. Torque to <b>33 ft-lbs</b>."]],
+    ["Step 2: lift the bin", btAnimLift(), ["Mark a line on top of each lifting bolt.",
+        "Turn the lifting bolt <b>one turn</b>, then move to the next leg."]],
+    ["Step 2: go around", btAnimAround(), ["Go around the bin, <b>one turn per leg</b> at a time. Never more than one turn on a leg before moving on.",
+        "Stop when every leg is <b>1/2 in.</b> off the pad. Go by that height, not a set number of turns: often <b>6 to 9</b>, but it varies.",
+        "Check: <b>1/2 in. (±1/8)</b> under each leg and <b>1/4 in. (±1/8)</b> between the C-channel and the bracket. The bracket must not touch the leg."]],
+    ["Step 3: anchor the bin", btAnimAnchor(), ["Hammer-drill two anchor holes <b>2 1/4 in.</b> deep through the bracket feet, diagonally opposite (four anchors on 15K assemblies or larger).",
+        "Seat the anchors and torque the nuts to <b>55 ft-lbs</b>.","Drop the retention clip over each lifting bolt."]]];
+  const id="btinst";
   return `<div class="card"><h3>BinTrac: install the legs</h3>
     <div class="callout warn" style="margin:0 0 10px"><b>One leg at a time.</b> Unbolting more than one leg can let the bin tip.</div>
-    <div style="position:relative;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000;margin-bottom:6px">
-      <iframe src="https://www.youtube-nocookie.com/embed/${BT_VIDEO}?rel=0&playsinline=1" title="BinTrac bracket installation video" loading="lazy"
-        allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe></div>
-    <p class="muted" style="margin:0 0 10px;font-size:13px">BinTrac Bracket Installation (HerdStar). <a href="https://www.youtube.com/watch?v=${BT_VIDEO}" target="_blank" rel="noopener">Open in YouTube ↗</a></p>
+    <p style="margin:0 0 6px"><a href="https://www.youtube.com/watch?v=${BT_VIDEO}" target="_blank" rel="noopener"><b>▶ Watch the BinTrac bracket installation video</b></a> <span class="muted" style="font-size:13px">(HerdStar, YouTube)</span></p>
     <details style="margin:0 0 10px"><summary style="font-weight:800;cursor:pointer">Tools needed (${BT_TOOLS.length})</summary>
       <ul style="margin:6px 0 0;padding-left:20px;line-height:1.5">${BT_TOOLS.map(t=>`<li>${t}</li>`).join("")}</ul></details>
-
-    <h4 style="margin:14px 0 2px">The parts of the bracket</h4>
-    ${anim(btParts())}
-    <p class="muted" style="margin:0 0 6px;font-size:13px">The load cell hangs from the lifting bolt, and the C-channel adapter hangs from the load cell. The C-channel adapter bolts to the bin leg; the A-frame sits on the pad.</p>
-
-    <h4 style="margin:14px 0 2px">Step One: set the bracket</h4>
-    ${anim(btAnimSet())}
-    ${ol(["Clear dirt, ice and debris so the bracket sits flat on the pad.",
-          "Remove the bolts holding the leg to its footpad. Loosen the anchor bolt but leave it in; remove the footpad if it blocks lifting.",
-          "Set the C-channel adapter's top bolt so the C-channel is about <b>3/4 in.</b> from the bracket.",
-          "Set the bracket so its top is <b>3/8 in.</b> from the leg (see the side view), with the C-channel adapter centered under the load cell. Square it up with the angle square."])}
-    ${anim(btAnimDrill())}
-    ${ol(["Mark a line down the leg through the C-channel holes.",
-          "Drill a <b>1/4 in.</b> pilot hole at each mark, then open it up with the <b>1/2 in.</b> bit.",
-          "Bolt through from the C-channel side with the backing plate, washers and Nylock nuts. Torque to <b>33 ft-lbs</b>."])}
-
-    <h4 style="margin:14px 0 2px">Step Two: lift the bin</h4>
-    ${anim(btAnimLift())}
-    ${anim(btAnimAround())}
-    ${ol(["Mark a line on top of each lifting bolt so you can count turns.",
-          "Go around the bin, <b>one turn per leg</b> at a time. Never more than one turn on a leg before moving on.",
-          "Stop when every leg is <b>1/2 in.</b> off the pad. Go by that height, not a set number of turns: it's often <b>6 to 9 turns</b>, but it varies with the install.",
-          "Check: <b>1/2 in. (±1/8)</b> under each leg and <b>1/4 in. (±1/8)</b> between the C-channel and the bracket. The bracket must not touch the leg."])}
-
-    <h4 style="margin:14px 0 2px">Step Three: anchor the bin</h4>
-    ${anim(btAnimAnchor())}
-    ${ol(["Hammer-drill two anchor holes <b>2 1/4 in.</b> deep through the bracket feet, diagonally opposite (four anchors on 15K assemblies or larger).",
-          "Seat the anchors and torque the nuts to <b>55 ft-lbs</b>.",
-          "Drop the retention clip over each lifting bolt."])}
+    <div class="sswrap anims"><div class="ssl" id="${id}" aria-label="BinTrac install steps">${slides.map(([t,svg,items],i)=>`<figure class="aslide">
+        <div class="anum">${i+1} / ${slides.length}</div>${svg}
+        <figcaption><b>${t}</b><ul>${items.map(x=>`<li>${x}</li>`).join("")}</ul></figcaption></figure>`).join("")}</div>
+      <button class="ssarr l" data-gprev="${id}" aria-label="Previous steps" hidden>‹</button>
+      <button class="ssarr r" data-gnext="${id}" aria-label="More steps">›</button></div>
+    <div class="sscount" data-gcount="${id}">Steps 1–2 of ${slides.length}</div>
 
     <h4 style="margin:14px 0 4px">SSB-100 and PS-17</h4>
     <ul style="margin:0 0 8px;padding-left:20px;line-height:1.5">
@@ -2506,13 +2500,13 @@ function rConfigure(){
     ${c100Guides()}
     <label class="check"><input type="checkbox" data-check="c100_done" ${S.checks.c100_done?"checked":""}><span>C-100 set up (SB-485 protocol and termination checked)</span></label></div>`:""}
   ${has("c50")?c50SetupCard():""}
-  <div class="card"><h3>Bench test</h3>
+  ${btOnly()?"":`<div class="card"><h3>Bench test</h3>
     ${radar?chk("b_power","Power on: 24 VDC at every sensor."):""}
     ${has("ltx")?chk("b_ltx","LTX powers up."):""}
     ${radar?chk("b_read","Every sensor shows a reading on the Bluetooth app or BinDisc."):""}
     ${bt?chk("b_bt","The BT260 shows a weight for every bin."):""}
     ${chk("b_off","Power off before moving parts to the bin.")}
-  </div>`;
+  </div>`}`;
 }
 
 /* ---------- Step: placement ---------- *//* ---------- Step: placement ---------- */
@@ -2893,8 +2887,7 @@ function verifyItems(){
   if(n) v.push([`Sensors configured (${conf} of ${n})`, conf===n],
                ["Sensors verified to read on the Bluetooth app or BinDisc", !!S.checks.b_read],
                ["Sensors mounted 1/3–1/2 from the sidewall, away from fill streams and obstructions", !!(S.checks.pl_zone&&S.checks.pl_fill&&S.checks.pl_obs)]);
-  if(has("bintrac")) v.push(["BinTrac: bin letters set and BT260 set up", !!(S.checks.bt_dip&&S.checks.bt_setup)],
-               ["BinTrac: BT260 shows a weight for every bin", !!S.checks.b_bt],
+  if(has("bintrac")) v.push(
                ["BinTrac: legs lifted and anchored, SSB-100s mounted", !!(S.checks.in_legs&&S.checks.in_anchor&&S.checks.in_ssb)]);
   if(!v.length) v.push(["Sensors configured (0 of 0)", false]);
   return v;
@@ -3298,7 +3291,7 @@ async function fillGuideSliders(root){
       L=root.querySelector(`[data-gprev="${el.id}"]`), R=root.querySelector(`[data-gnext="${el.id}"]`);
     const upd=()=>{ const c=el.children[0]; if(!c) return; const w=c.getBoundingClientRect().width+8;
       const a=Math.round(el.scrollLeft/w), atEnd=el.scrollLeft+el.clientWidth>=el.scrollWidth-4, per=Math.max(1,Math.round((el.clientWidth+8)/w)), first=atEnd?Math.max(0,n-per):a;
-      if(cnt) cnt.textContent=`Steps ${first+1}–${Math.min(n,first+per)} of ${n} · tap a step to enlarge`;
+      if(cnt) cnt.textContent=`${per>1?"Steps":"Step"} ${first+1}${per>1?"–"+Math.min(n,first+per):""} of ${n}${el.closest(".anims")?"":" · tap a step to enlarge"}`;
       if(L) L.hidden=el.scrollLeft<4; if(R) R.hidden=atEnd; };
     el.onscroll=upd; upd(); });
   for(const el of root.querySelectorAll("[data-gslide]")){
