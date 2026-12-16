@@ -1,4 +1,4 @@
-<!-- Version 87 — BST Installer App -->
+<!-- Version 88 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -318,8 +318,9 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
   padding:14px;font-weight:700;background:#fffaf2;cursor:pointer;margin-top:10px}
 .photo{position:relative;margin-top:10px}
 .bcf h3{margin:0 0 4px}.bcf1 .muted{font-size:14px}
-.bcf2{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;margin-top:8px}
-.bcf2 .f{grid-column:1/-1;margin:0}.bcf2 input[type=email]{margin:0}.bcf2 .bcfor{font-size:14px}.bcf2 .check{margin:0;padding:0;border:0}
+.bcfs{margin:0;font-size:15.5px;line-height:1.45}
+.bcf2{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;margin-top:8px}.bcf2 .bcfor{grid-column:1/-1}
+.bcf2 .f{grid-column:1/-1;margin:0}.bcf2 input[type=email]{margin:0}.bcf2 .bcfor{font-size:15px}.bcf2 .check{margin:0;padding:0;border:0}
 #formStatus{margin:4px 0 0;font-size:13px}#formStatus:empty{display:none}
 @media (min-width:800px){
   .bcf1{display:flex;align-items:baseline;gap:12px}.bcf1 h3{margin:0;white-space:nowrap}
@@ -343,7 +344,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .gnav{display:flex;align-items:center;justify-content:center;gap:12px;font-size:13px;color:var(--mute)}
 .gnav button{border:1px solid var(--line);background:#fff;border-radius:999px;width:34px;height:34px;font-size:18px;font-weight:800}
 .gslide.hs{align-items:flex-start}
-.sswrap{position:relative;margin:10px 0 2px}
+.sswrap{position:relative;margin:10px 0 2px;padding:0 40px}
 .ssl{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:0 0 2px}
 .ssl::-webkit-scrollbar{display:none}
 .sslide{flex:0 0 calc((100% - 8px)/2);scroll-snap-align:start;border:0;background:none;padding:0;margin:0;text-align:left;font:inherit;cursor:pointer;color:inherit}
@@ -358,7 +359,7 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .sslide.intro .sframe{border-color:#c62828}.sslide.intro .scap,.stepbox.intro .scap{background:#c62828}
 .ssarr{position:absolute;top:28%;width:34px;height:54px;border:0;border-radius:10px;background:rgba(255,255,255,.92);color:#1e9be8;font-size:40px;font-weight:900;
   line-height:50px;box-shadow:0 2px 10px rgba(0,0,0,.2);padding:0}
-.ssarr.r{right:-6px}.ssarr.l{left:-6px}.ssarr[hidden]{display:none}
+.ssarr.r{right:0}.ssarr.l{left:0}.ssarr[hidden]{display:none}
 @media (min-width:600px){.sswrap,.sscount{max-width:480px}.sslide{flex-basis:calc((100% - 16px)/3)}}   /* tablets and desktop: 3 across, about a third the height */
 .ghrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-weight:800;font-size:14px}
 .sscount{text-align:center;font-size:12px;color:var(--mute);margin-top:4px}
@@ -524,7 +525,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "87"
+  APP_VERSION: "88"
 };
 
 /* =========================================================
@@ -856,7 +857,6 @@ function rStart(){
   return `
   <div class="ver">BST Installer · Version ${CONFIG.APP_VERSION}</div>
   <h2>Let's install it right the first time.</h2>
-  <p class="sub">Your progress saves on this phone as you go.</p>
   <form class="card" autocomplete="on" onsubmit="return false">
     <label class="f" for="f_email">Email</label>
     <input id="f_email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="installerEmail" value="${esc(S.job.installerEmail)}" placeholder="you@company.com">
@@ -2584,16 +2584,12 @@ function problemsCard(){
     <ol class="probs">${PROBLEMS.map((p,i)=>`<li><b>${p[0]}</b> ${p[1]}${i===2?`<img src="${LOS_IMG}" alt="LTX radios: not line of sight (trees in the way) vs. line of sight">`:""}</li>`).join("")}</ol></div>`;
 }
 const SETUP_FORM="https://www.cognitoforms.com/BinMaster/BinCloudSetupForLocalOperators";
-function bincloudStartCard(){   // desktop: two lines; phone: stacked
-  return `<div class="card bcf">
-    <div class="bcf1"><h3>BinCloud setup form</h3><span class="muted">Please define your bin dimensions (height, diameter, etc) here.</span></div>
-    <div class="bcf2">
-      <label class="f" for="f_formEmail">Email the form to</label>
-      <input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com">
+function bincloudStartCard(){
+  return `<div class="card bcf"><p class="bcfs">Getting BinCloud? Define your vessels <a href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink"><b>here</b></a> so we can create your custom platform.</p>
+    <div class="bcf2"><span class="bcfor">Or, email the BinCloud form to</span>
+      <input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com" aria-label="Email the BinCloud form to">
       <button class="btn primary" id="formSend">Send</button>
-      <span class="bcfor"><a href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink">BinCloud Form</a></span>
-      <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Submitted</span></label>
-    </div>
+      <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Submitted</span></label></div>
     <p class="muted" id="formStatus"></p></div>`;
 }
 function sendSetupForm(){
