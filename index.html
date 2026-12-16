@@ -1,4 +1,4 @@
-<!-- Version 85 — BST Installer App -->
+<!-- Version 87 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -524,7 +524,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "85"
+  APP_VERSION: "87"
 };
 
 /* =========================================================
@@ -1094,6 +1094,11 @@ function aFrame(x,y,s=1){ return `<g transform="translate(${x},${y}) scale(${s})
 const wLeg=(x,y1,y2,w=70)=>`<g><rect x="${x}" y="${y1}" width="${w}" height="${y2-y1}" fill="${STEEL}" stroke="${STEEL2}"/>
   <rect x="${x+w*0.22}" y="${y1}" width="${w*0.56}" height="${y2-y1}" fill="#b4bcc4"/><path d="M${x+w*0.22},${y1}V${y2}M${x+w*0.78},${y1}V${y2}" stroke="${STEEL2}"/></g>`;
 
+/* Step Four: the SSB-100 as drawn in the wiring diagram, with the label-up mark and the ground wire */
+function btSSBMount(){ const d=devBinTrac(btLegs(),{mount:true}), pad=24;
+  return `<svg viewBox="${-pad} -6 ${d.w+pad*2} ${d.h+44}" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" role="img" aria-label="The SSB-100 with each leg's load cell cable: a drip loop, then red, black, green and white wires into +EX, −EX, +SIG and −SIG. MOUNT THIS SIDE UP faces up; green and yellow ground wire to the bin." style="width:100%;height:auto;display:block;background:#f5f6f8;border-radius:10px">
+    ${d.b}<text x="${-pad+20}" y="${d.h+30}" font-size="11" font-weight="800" fill="#2e7a3c">ground wire to the bin through a mounting screw</text></svg>`;
+}
 /* the parts of a BinTrac leg bracket, so "C-channel adapter" means something (front view, after the BinTrac drawing) */
 function btParts(){
   const ink=AINK, lab=(y,t,tx,ty)=>`<path d="M${tx},${ty} H196 L206,${y}" fill="none" stroke="${ink}" stroke-width="1.4"/><text x="212" y="${y+5}" font-size="14" font-weight="900" fill="${ink}">${t}</text>`;
@@ -1228,7 +1233,10 @@ function binTracInstallCard(){
         "Stop when every leg is <b>1/2 in.</b> off the pad. Go by that height, not a set number of turns: often <b>6 to 9</b>, but it varies.",
         "Check: <b>1/2 in. (±1/8)</b> under each leg and <b>1/4 in. (±1/8)</b> between the C-channel and the bracket. The bracket must not touch the leg."]],
     ["Step 3: anchor the bin", btAnimAnchor(), ["Hammer-drill two anchor holes <b>2 1/4 in.</b> deep through the bracket feet, diagonally opposite (four anchors on 15K assemblies or larger).",
-        "Seat the anchors and torque the nuts to <b>55 ft-lbs</b>.","Drop the retention clip over each lifting bolt."]]];
+        "Seat the anchors and torque the nuts to <b>55 ft-lbs</b>.","Drop the retention clip over each lifting bolt."]],
+    ["Step 4: mount the SSB-100", btSSBMount(), ["One SSB-100 per bin, on the crossbar near the front, <b>\"MOUNT THIS SIDE UP\"</b> facing up.",
+        "Green/yellow ground wire to the bin through a mounting screw. Tighten the dome nuts.",
+        "Tie each load cell cable to its bracket and leave a drip loop."]]];
   const id="btinst";
   return `<div class="card"><h3>BinTrac: install the legs</h3>
     <div class="callout warn" style="margin:0 0 10px"><b>One leg at a time.</b> Unbolting more than one leg can let the bin tip.</div>
@@ -1242,15 +1250,6 @@ function binTracInstallCard(){
       <button class="ssarr r" data-gnext="${id}" aria-label="More steps">›</button></div>
     <div class="sscount" data-gcount="${id}">Steps 1–2 of ${slides.length}</div>
 
-    <h4 style="margin:14px 0 4px">SSB-100 and PS-17</h4>
-    <ul style="margin:0 0 8px;padding-left:20px;line-height:1.5">
-      <li>One SSB-100 per bin, on the crossbar near the front, <b>"MOUNT THIS SIDE UP"</b> facing up.</li>
-      <li>Tie each load cell cable to its bracket and leave a drip loop. Plug them in starting at the upper left.</li>
-      <li>Green/yellow ground wire to the bin through a mounting screw. Tighten the dome nuts.</li>
-      <li>Up to 4 bins (A–D) per BT260. With 4 bins, use one BT260 for all of them or one BT260 per bin, whichever suits the site.</li>
-      <li>Daisy-chain the SSB-100s from the farthest one toward the BT260 (4-conductor, 20–22 AWG shielded). Bins don't all have to be on one chain: two bins on each side of a barn can be two chains, each with its own lead into the BT260 BINS terminals.</li>
-      <li>PS-17 indoors, upright on a wall, outlet within reach. One PS-17 per BT260 is recommended for isolation; one PS-17 can power 3–4 BT260s if needed.</li>
-    </ul>
     ${chk("in_legs","Every leg lifted 1/2 in. off the pad, one turn at a time, and the bracket clear of the leg")}
     ${chk("in_anchor","Every bracket anchored (55 ft-lbs) with its retention clip")}
     ${chk("in_ssb","SSB-100s mounted label-up, drip loops, ground wire to the bin")}
@@ -1896,8 +1895,9 @@ function sensorDev(s){
 }
 /* One BinTrac bin: its load cells (legs) on top, each on its factory cable into the bin's own SSB-100.
    The SSB-100's BT260 terminals sit along the bottom; a second set (…b) takes the cable on to the next bin's SSB-100. */
-function devBinTrac(legs=4){
-  const tw=15, bw=4*tw, gapB=16, W=Math.max(330,legs*(bw+gapB)+40), H=330, pos={}, by=150;
+function devBinTrac(legs=4,opt={}){
+  const tw=15, bw=4*tw, gapB=16, W=Math.max(330,legs*(bw+gapB)+40), H=330, pos={}, by=170;
+  const LCW=[["#e53935","+EX"],["#1b1b1b","−EX"],["#2e9b45","+SIG"],["#f4f4f4","−SIG"]];   // load cell wire colors
   let b="";
   const x0=(W-(legs*(bw+gapB)-gapB))/2;
   // SSB-100 enclosure (gray box, green board)
@@ -1909,11 +1909,23 @@ function devBinTrac(legs=4){
         ${aFrame(cx+6,66,0.36)}
         <rect x="${cx}" y="40" width="12" height="11" rx="1.5" fill="#6b7280" stroke="#111" stroke-width=".8"/><rect x="${cx+1}" y="52" width="10" height="9" fill="#2a2d31"/>
         <text x="${cx}" y="78" text-anchor="middle" font-size="10" font-weight="700" fill="#14202e">Leg ${i+1}</text>
-        <path d="M${cx},80 V${by}" stroke="#1f2327" stroke-width="7" stroke-linecap="round"/><path d="M${cx},80 V${by}" stroke="#3b4147" stroke-width="5"/>`;
-    for(let k=0;k<4;k++){ const tx=bx+k*tw;
-      b+=`<rect x="${tx}" y="${by}" width="${tw}" height="28" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${by+3}" width="${tw-6}" height="8" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${by+16}" width="${tw-8}" height="9" rx="1" fill="#2a2a2a"/>`; }
+        ${(()=>{ const cab=`M${cx},80 V96 C${cx},116 ${cx-16},122 ${cx-14},108 C${cx-12},96 ${cx+2},100 ${cx},118 V${by-34}`;   // cable with a drip loop
+          return `<path d="${cab}" fill="none" stroke="#1f2327" stroke-width="7" stroke-linecap="round"/><path d="${cab}" fill="none" stroke="#3b4147" stroke-width="5"/>`; })()}
+        ${i===0?`<text x="${cx-20}" y="114" text-anchor="end" font-size="9" font-weight="800" fill="#c2410c">drip loop</text>`:""}`;
+    for(let k=0;k<4;k++){ const tx=bx+k*tw, wx=tx+tw/2, [wc]=LCW[k];
+      const wpath=`M${cx},${by-34} C${cx},${by-20} ${wx},${by-18} ${wx},${by-4} V${by+6}`;
+      b+=`<path d="${wpath}" fill="none" stroke="#0008" stroke-width="4.6"/><path d="${wpath}" fill="none" stroke="${wc}" stroke-width="3"/>`;
+      b+=`<rect x="${tx}" y="${by}" width="${tw}" height="28" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${by+3}" width="${tw-6}" height="8" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${by+16}" width="${tw-8}" height="9" rx="1" fill="#2a2a2a"/>
+          <path d="M${wx},${by-2} V${by+9}" stroke="${wc==="#f4f4f4"?"#888":wc}" stroke-width="2.4"/>`;
+      if(i===0) b+=`<text transform="translate(${wx+3},${by-30}) rotate(-90)" font-size="7.5" font-weight="800" fill="#14202e">${LCW[k][1]}</text>`; }
     b+=`<text x="${cx}" y="${by+42}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">LC ${i+1}</text>`; }
-  b+=`<text x="${W/2}" y="${by+76}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">SSB-100</text>`;
+  b+=opt.mount?`<rect x="${W/2-60}" y="${by+54}" width="120" height="15" rx="3" fill="#fff" stroke="#f28c1b" stroke-width="1.5"/>
+      <text x="${W/2}" y="${by+65}" text-anchor="middle" font-size="9" font-weight="900" fill="#c2410c">MOUNT THIS SIDE UP ↑</text>`
+    :`<text x="${W/2}" y="${by+64}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">SSB-100</text>`;
+  if(opt.mount) b+=`
+      <path d="M12,${by+30} C-4,${by+50} -6,${H+4} -2,${H+14}" fill="none" stroke="#2e9a3c" stroke-width="3" stroke-dasharray="6 3"/>
+      <path d="M12,${by+30} C-4,${by+50} -6,${H+4} -2,${H+14}" fill="none" stroke="#e6c619" stroke-width="3" stroke-dasharray="3 6"/>
+      <circle cx="-2" cy="${H+18}" r="5" fill="#bfc5cb" stroke="#14202e" stroke-width="1.4"/><path d="M-5,${H+18}h6" stroke="#14202e"/>`;
   // terminals to the BT260 (and on to the next bin)
   const SP=44, tx0=W/2-(3*SP)/2, ty=H-60;     // the SSB-100's own leads, joined to the cable with wire nuts (manual Figure 7)
   [["v+","#e53935","+12V"],["v-","#1b1b1b","−12V"],["com+","#2e9b45","+SIG"],["com-","#f4f4f4","−SIG"]].forEach(([k,c,l],i)=>{ const cx=tx0+i*SP;
@@ -1922,7 +1934,7 @@ function devBinTrac(legs=4){
         <path d="M${cx-7},${ty+14}h14M${cx-6},${ty+20}h12M${cx-5},${ty+26}h10" stroke="#c56a0e" stroke-width="1"/>
         <text x="${cx}" y="${ty-22}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${l}</text>`;
     pos[k]=[cx-3,ty+32,1]; pos[k+"b"]=[cx+3,ty+32,1]; });
-  b+=`<text x="${W/2}" y="${H-4}" text-anchor="middle" font-size="9" font-weight="700" fill="#14202e">wire nuts · shield cut back and taped</text>`;
+  b+=`<text x="20" y="${ty-2}" font-size="8.5" font-weight="700" fill="#fff">wire nuts;</text><text x="20" y="${ty+9}" font-size="8.5" font-weight="700" fill="#fff">shield cut back</text><text x="20" y="${ty+20}" font-size="8.5" font-weight="700" fill="#fff">and taped</text>`;
   return {w:W,h:H,b,pos,nameAt:[16,16,"start"]};
 }
 /* SSB-100 Smart Summing Box: one 4-terminal block per load cell along the top, the BT260 connection along the bottom. */
@@ -2439,6 +2451,7 @@ function rBtWiring(){
     <p class="muted" style="margin:0 0 6px;font-size:13px">The whole diagram fits the screen. Pinch or tap + to zoom in, then scroll.</p>
     ${sysdBox(systemDevSVG())}</div>
   <div class="card"><h3>Check</h3>
+    <p class="muted" style="margin:4px 0 8px;font-size:13.5px">Mount the PS-17 indoors, upright on a wall, with the outlet within reach.</p>
     ${chk("pw_off","PS-17 unplugged while you wire.")}
     ${chk("w_lc","Every load cell plugged into its SSB-100 (LC 1, LC 2…), drip loop on each cable.")}
     ${chk("w_chain","SSB-100s chained back to the BT260 BINS terminals, PS-17 on 12V IN.")}
