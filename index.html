@@ -1,4 +1,4 @@
-<!-- Version 90 — BST Installer App -->
+<!-- Version 92 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -525,7 +525,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "90"
+  APP_VERSION: "92"
 };
 
 /* =========================================================
@@ -1551,7 +1551,7 @@ function connections(){
       const W4=(to,sfx,lbl)=>[Wr("v+","RED +12V",to==="bt"?"bins+":"v+"+sfx,lbl("RED +12V","BINS +12V OUT"),"red","bt12p"),Wr("v-","BLACK −12V",to==="bt"?"bins-":"v-"+sfx,lbl("BLACK −12V","BINS −12V OUT"),"black","bt12m"),
                              Wr("com+","GREEN +SIG",to==="bt"?"cin+":"com+"+sfx,lbl("GREEN +SIG","BINS +COM IN"),"green","btsp"),Wr("com-","WHITE −SIG",to==="bt"?"cin-":"com-"+sfx,lbl("WHITE −SIG","BINS −COM IN"),"white","btsm")];
       notes.push("4-conductor 20–22 AWG shielded cable, joined to the SSB-100 leads with wire nuts: RED +12V, BLACK −12V, GREEN +SIG, WHITE −SIG. Do NOT connect the bare shield: cut it back and tape it.");
-      notes.push(`Its ${btLegs()} load cells land on the bin's own SSB-100 (LC 1 to LC ${btLegs()}), on their factory cables.`);
+      notes.push(`Its ${btLegs()} load cells plug into the bin's own SSB-100: each factory cable ends in a connector that pushes onto any of the white pin connectors. There's no order. The only wiring is the SSB-100's red, black, green and white leads, wire-nutted to the cable to the BT260.`);
       if(!bt){ c.tbd=true; notes.push("The SSB-100 connects to a BT260 indicator (BINS terminals)."); }
       else if(!B){ c.tbd=true; notes.push("A BT260 reads up to 4 bins (A–D). This bin needs another BT260."); }
       else { notes.push(`Bin letter <b>${btLetter(s)}</b> on ${btName(B)}: set its SSB-100 DIP switches.`);
@@ -1945,31 +1945,34 @@ function sensorDev(s){
    The SSB-100's BT260 terminals sit along the bottom; a second set (…b) takes the cable on to the next bin's SSB-100. */
 function devBinTrac(legs=4,opt={}){
   const tw=15, bw=4*tw, gapB=16, W=Math.max(330,legs*(bw+gapB)+40), H=330, pos={}, by=170;
-  const LCW=[["#e53935","+EX"],["#1b1b1b","−EX"],["#2e9b45","+SIG"],["#f4f4f4","−SIG"]];   // load cell wire colors
+  const hdr=(cx,y)=>`<rect x="${cx-19}" y="${y}" width="38" height="14" rx="1.5" fill="#f4f4f2" stroke="#9aa1a8"/>${[0,1,2,3,4].map(k=>`<rect x="${cx-14+k*6.5}" y="${y+4}" width="2.4" height="6" fill="#b08a2e"/>`).join("")}`;   // white pin header
   let b="";
   const x0=(W-(legs*(bw+gapB)-gapB))/2;
   // SSB-100 enclosure (gray box, green board)
-  b+=`<rect x="10" y="${by-22}" width="${W-20}" height="${H-by+10}" rx="12" fill="#d9dde1" stroke="#6b7277" stroke-width="2"/>
-      <rect x="${x0-10}" y="${by-8}" width="${legs*(bw+gapB)-gapB+20}" height="${H-by-26}" rx="4" fill="#2e7d32" stroke="#1b4d1e"/>`;
+  const bl=Math.min(x0-10,24);
+  b+=`<rect x="10" y="${by-22}" width="${W-20}" height="${H-by+10}" rx="12" fill="#cfd4d8" stroke="#6b7277" stroke-width="2"/>
+      ${[[16,by-16],[W-16,by-16],[16,H-18],[W-16,H-18]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3.5" fill="#b08a2e" stroke="#6b5520"/>`).join("")}
+      <rect x="${bl}" y="${by-8}" width="${W-2*bl}" height="60" rx="4" fill="#2e7d32" stroke="#1b4d1e"/>
+      <rect x="${bl+30}" y="${by+52}" width="${W-2*bl-60}" height="20" fill="#e2e5e8" stroke="#a9afb5"/>
+      ${[bl+40,W-bl-40].map(x=>`<circle cx="${x}" cy="${by+62}" r="3.5" fill="#9aa1a8" stroke="#6b7277"/>`).join("")}
+      ${[[2,by+14],[W-2,by+14]].map(([x,y],k)=>`<rect x="${k?x-14:x}" y="${y-9}" width="14" height="18" rx="2" fill="#1f2226"/>`).join("")}
+      ${[[10,by+130],[W-10,by+130]].map(([x,y],k)=>`<rect x="${k?x-8:x}" y="${y-9}" width="8" height="18" rx="2" fill="#d6262b"/>`).join("")}`;
   for(let i=0;i<legs;i++){ const bx=x0+i*(bw+gapB), cx=bx+bw/2;
     // load cell (leg) and its factory cable into its channel
     b+=`<rect x="${cx-16}" y="0" width="13" height="64" fill="#c3cad1" stroke="#9aa4ad"/><rect x="${cx-13}" y="0" width="7" height="64" fill="#b4bcc4"/>
         ${aFrame(cx+6,66,0.36)}
         <rect x="${cx}" y="40" width="12" height="11" rx="1.5" fill="#6b7280" stroke="#111" stroke-width=".8"/><rect x="${cx+1}" y="52" width="10" height="9" fill="#2a2d31"/>
         <text x="${cx}" y="78" text-anchor="middle" font-size="10" font-weight="700" fill="#14202e">Leg ${i+1}</text>
-        ${(()=>{ const cab=`M${cx},80 V${by-34}`;   // factory drip loop at the load cell, so the cable runs straight
+        ${(()=>{ const cab=`M${cx},80 V${by-14}`;   // factory drip loop at the load cell, so the cable runs straight
           return `<path d="${cab}" fill="none" stroke="#1f2327" stroke-width="7" stroke-linecap="round"/><path d="${cab}" fill="none" stroke="#3b4147" stroke-width="5"/>`; })()}
 `;
-    for(let k=0;k<4;k++){ const tx=bx+k*tw, wx=tx+tw/2, [wc]=LCW[k];
-      const wpath=`M${cx},${by-34} C${cx},${by-20} ${wx},${by-18} ${wx},${by-4} V${by+6}`;
-      b+=`<path d="${wpath}" fill="none" stroke="#0008" stroke-width="4.6"/><path d="${wpath}" fill="none" stroke="${wc}" stroke-width="3"/>`;
-      b+=`<rect x="${tx}" y="${by}" width="${tw}" height="28" fill="#a9afb5" stroke="#555"/><rect x="${tx+3}" y="${by+3}" width="${tw-6}" height="8" rx="1.5" fill="#ef7d32"/><rect x="${tx+4}" y="${by+16}" width="${tw-8}" height="9" rx="1" fill="#2a2a2a"/>
-          <path d="M${wx},${by-2} V${by+9}" stroke="${wc==="#f4f4f4"?"#888":wc}" stroke-width="2.4"/>`;
-      if(i===0) b+=`<text transform="translate(${wx+3},${by-30}) rotate(-90)" font-size="7.5" font-weight="800" fill="#14202e">${LCW[k][1]}</text>`; }
-    b+=`<text x="${cx}" y="${by+42}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">LC ${i+1}</text>`; }
+    b+=hdr(cx,by+6)+`<rect x="${cx-15}" y="${by-14}" width="30" height="20" rx="2" fill="#2b2f33" stroke="#111"/><path d="M${cx-10},${by-9}h20M${cx-10},${by-4}h20" stroke="#4a5058"/>`; }
+  // spare connectors (six on the board); any load cell can go on any connector
+  for(let j=legs;j<6;j++) b+=hdr(j===legs?bl+30:W-bl-30,by+30);
+  b+=`<text x="${W/2}" y="${by+42}" text-anchor="middle" font-size="8.5" font-weight="700" fill="#fff">any load cell, any connector</text>`;
   b+=opt.mount?`<rect x="${W/2-60}" y="${by+54}" width="120" height="15" rx="3" fill="#fff" stroke="#f28c1b" stroke-width="1.5"/>
       <text x="${W/2}" y="${by+65}" text-anchor="middle" font-size="9" font-weight="900" fill="#c2410c">MOUNT THIS SIDE UP ↑</text>`
-    :`<text x="${W/2}" y="${by+64}" text-anchor="middle" font-size="18" font-weight="900" fill="#fff">SSB-100</text>`;
+    :`<text x="${W-22}" y="${H-22}" text-anchor="end" font-size="13" font-weight="900" fill="#14202e">SSB-100</text>`;
   if(opt.mount) b+=`
       <path d="M12,${by+30} C-4,${by+50} -6,${H+4} -2,${H+14}" fill="none" stroke="#2e9a3c" stroke-width="3" stroke-dasharray="6 3"/>
       <path d="M12,${by+30} C-4,${by+50} -6,${H+4} -2,${H+14}" fill="none" stroke="#e6c619" stroke-width="3" stroke-dasharray="3 6"/>
@@ -1977,12 +1980,12 @@ function devBinTrac(legs=4,opt={}){
   // terminals to the BT260 (and on to the next bin)
   const SP=44, tx0=W/2-(3*SP)/2, ty=H-60;     // the SSB-100's own leads, joined to the cable with wire nuts (manual Figure 7)
   [["v+","#e53935","+12V"],["v-","#1b1b1b","−12V"],["com+","#2e9b45","+SIG"],["com-","#f4f4f4","−SIG"]].forEach(([k,c,l],i)=>{ const cx=tx0+i*SP;
-    b+=`<path d="M${cx},${ty-18} V${ty+8}" stroke="#0007" stroke-width="5.5"/><path d="M${cx},${ty-18} V${ty+8}" stroke="${c}" stroke-width="3.6"/>
+    b+=`<path d="M${cx},${by+52} V${ty+8}" stroke="#0007" stroke-width="5.5"/><path d="M${cx},${by+52} V${ty+8}" stroke="${c}" stroke-width="3.6"/>
         <path d="M${cx-9},${ty+8} L${cx+9},${ty+8} L${cx+5},${ty+30} Q${cx},${ty+34} ${cx-5},${ty+30} Z" fill="#f28c1b" stroke="#8a4a00" stroke-width="1"/>
         <path d="M${cx-7},${ty+14}h14M${cx-6},${ty+20}h12M${cx-5},${ty+26}h10" stroke="#c56a0e" stroke-width="1"/>
-        <text x="${cx}" y="${ty-22}" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">${l}</text>`;
+        <text x="${cx+5}" y="${ty-4}" font-size="9" font-weight="800" fill="#14202e">${l}</text>`;
     pos[k]=[cx-3,ty+32,1]; pos[k+"b"]=[cx+3,ty+32,1]; });
-  b+=`<text x="20" y="${ty-2}" font-size="8.5" font-weight="700" fill="#fff">wire nuts;</text><text x="20" y="${ty+9}" font-size="8.5" font-weight="700" fill="#fff">shield cut back</text><text x="20" y="${ty+20}" font-size="8.5" font-weight="700" fill="#fff">and taped</text>`;
+  b+=`<text x="24" y="${ty-2}" font-size="8.5" font-weight="700" fill="#14202e">wire nuts;</text><text x="24" y="${ty+9}" font-size="8.5" font-weight="700" fill="#14202e">shield cut back</text><text x="24" y="${ty+20}" font-size="8.5" font-weight="700" fill="#14202e">and taped</text>`;
   return {w:W,h:H,b,pos,nameAt:[16,16,"start"]};
 }
 /* SSB-100 Smart Summing Box: one 4-terminal block per load cell along the top, the BT260 connection along the bottom. */
@@ -2501,7 +2504,7 @@ function rBtWiring(){
   <div class="card"><h3>Check</h3>
     <p class="muted" style="margin:4px 0 8px;font-size:13.5px">Mount the PS-17 indoors, upright on a wall, with the outlet within reach.</p>
     ${chk("pw_off","PS-17 unplugged while you wire.")}
-    ${chk("w_lc","Every load cell plugged into its SSB-100 (LC 1, LC 2…), cables routed down and away from the box.")}
+    ${chk("w_lc","Every load cell pushed onto a connector in its SSB-100 (any connector), cables routed down and away from the box.")}
     ${chk("w_chain","SSB-100s chained back to the BT260 BINS terminals, PS-17 on 12V IN.")}
   </div>`;
 }
