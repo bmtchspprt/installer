@@ -1,4 +1,4 @@
-<!-- Version 92 — BST Installer App -->
+<!-- Version 94 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -321,7 +321,18 @@ body.mode-scroll .fab{bottom:calc(20px + var(--safe-b))}
 .bcfs{margin:0;font-size:15.5px;line-height:1.45}
 .bcf2{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;margin-top:8px}.bcf2 .bcfor{grid-column:1/-1}
 .bcf2 .f{grid-column:1/-1;margin:0}.bcf2 input[type=email]{margin:0}.bcf2 .bcfor{font-size:15px}.bcf2 .check{margin:0;padding:0;border:0}
-#formStatus{margin:4px 0 0;font-size:13px}#formStatus:empty{display:none}
+.bcstatus{margin:4px 0 0;font-size:13px}.bcstatus:empty{display:none}
+.todo{position:relative;padding:7px 0 7px 22px;border-bottom:1px solid var(--line);line-height:1.4}.todo:last-child{border-bottom:0}
+.todo::before{content:"";position:absolute;left:4px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.stepdone{border:2px solid var(--ok);background:#f3fbf5}.stepdone .check{border:0;margin:0}
+.jobrow{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}.jobrow>div{min-width:0}.jobrow>div:first-child{grid-column:1/-1}
+@media (min-width:600px){.jobrow{grid-template-columns:1.2fr 1fr 1fr}.jobrow>div:first-child{grid-column:auto}}
+.sidebc{display:none}
+@media (min-width:900px){.mobonly{display:none}
+  .sidebc{display:block;margin:14px 0 0}
+  .sidebc .bcf{padding:12px;margin:0}.sidebc .bcfs{font-size:13.5px}
+  .sidebc .bcf2{display:grid !important;grid-template-columns:1fr auto;gap:6px}.sidebc .bcf2 .bcfor{grid-column:1/-1;white-space:normal !important;font-size:13px}
+  .sidebc .bcf2 input{min-width:0 !important}.sidebc .bcf2 .check{grid-column:1/-1}}
 @media (min-width:800px){
   .bcf1{display:flex;align-items:baseline;gap:12px}.bcf1 h3{margin:0;white-space:nowrap}
   .bcf2{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -525,7 +536,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "92"
+  APP_VERSION: "94"
 };
 
 /* =========================================================
@@ -822,7 +833,7 @@ function render(){
   syncSteps();
   if(S.mode==="scroll"){ renderGuide(); return; }
   const st=STEPS[S.step];
-  W.innerHTML=`<div class="step">${st.render()}</div>`;
+  W.innerHTML=`<div class="step">${oneCheck(st)}</div>`;
   document.getElementById("hdrTitle").textContent = "Installer · "+st.title;
   document.getElementById("progBar").style.width = ((S.step)/(STEPS.length-1)*100)+"%";
   document.getElementById("progLbl").textContent = st.title;
@@ -834,8 +845,21 @@ function render(){
   nb.classList.toggle("green", STEPS[S.step].id==="confirm");
   document.getElementById("stepNav").innerHTML = STEPS.map((x,i)=>
     `<button class="${i===S.step?'on':''} ${i<S.step?'done':''}" data-go="${i}"><span class="n">${i<S.step?'✓':i+1}</span>${x.title}</button>`).join("")+
+    `<div class="sidebc">${bincloudStartCard()}</div>`+
     `<div class="muted" style="padding:10px 12px;font-size:12px">Version ${CONFIG.APP_VERSION}</div>`;
   bind();
+}
+/* one checkbox per screen: each step's checklist items become plain to-do lines, and a single "Done" box at the end
+   ticks all of them (the report still sees each item) */
+const STEPKEYS={};
+function oneCheck(st){
+  const keys=[], sens=[];
+  let html=st.render().replace(/<label class="check"><input type="checkbox" (?:data-check="([^"]+)"|data-sensor="([^"]+)" data-k="configured")[^>]*><span>([\s\S]*?)<\/span><\/label>/g,
+    (m,k,sid,txt)=>{ if(k) keys.push(k); if(sid) sens.push(sid); return `<div class="todo">${txt}</div>`; });
+  if(!keys.length && !sens.length) return html;
+  STEPKEYS[st.id]={keys,sens};
+  const done=keys.every(k=>S.checks[k]) && sens.every(id=>(S.sensors.find(x=>x.id===id)||{}).configured);
+  return html+`<div class="card stepdone"><label class="check"><input type="checkbox" data-stepdone="${st.id}" ${done?"checked":""}><span><b>Done:</b> everything on this screen is complete</span></label></div>`;
 }
 function blocker(){
   const id=STEPS[S.step].id;
@@ -858,16 +882,15 @@ function rStart(){
   <div class="ver">BST Installer · Version ${CONFIG.APP_VERSION}</div>
   <h2>Let's install it right the first time.</h2>
   <form class="card" autocomplete="on" onsubmit="return false">
-    <label class="f" for="f_email">Email</label>
-    <input id="f_email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="installerEmail" value="${esc(S.job.installerEmail)}" placeholder="you@company.com">
-    <div style="display:flex;gap:8px">
-      <div style="flex:1;min-width:0"><label class="f" for="f_customer">Company</label>
+    <div class="jobrow"><div><label class="f" for="f_email">Email</label>
+    <input id="f_email" type="email" name="email" autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="installerEmail" value="${esc(S.job.installerEmail)}" placeholder="you@company.com"></div>
+      <div><label class="f" for="f_customer">Company</label>
         <input id="f_customer" type="text" name="organization" autocomplete="organization" list="dl_customer" data-job="customer" value="${esc(S.job.customer)}" placeholder="Smith Grain Co.">${dl("customer")}</div>
-      <div style="flex:1;min-width:0"><label class="f" for="f_site">Location</label>
+      <div><label class="f" for="f_site">Location</label>
         <input id="f_site" type="text" name="address-level2" autocomplete="address-level2" list="dl_site" data-job="site" value="${esc(S.job.site)}" placeholder="Town or site">${dl("site")}</div>
     </div>
   </form>
-  ${bincloudStartCard()}
+  <div class="mobonly">${bincloudStartCard()}</div>
   <div class="card"><h3>Define your wire</h3>
     <p class="muted" style="margin:0 0 6px">Bringing wire to this install? Define your colors here so we can cook up a custom diagram.</p>
     ${["pwr","gnd","rs_a","rs_b","shld"].map(r=>roleRow(`<span class="wid">${wireIdOf(r)}</span>${roleLabel(r)}`, S.mywire[r], `data-mywire="${r}"`)).join("")}
@@ -2636,15 +2659,14 @@ function problemsCard(){
 }
 const SETUP_FORM="https://www.cognitoforms.com/BinMaster/BinCloudSetupForLocalOperators";
 function bincloudStartCard(){
-  return `<div class="card bcf"><p class="bcfs">Getting BinCloud? Define your vessels <a href="${SETUP_FORM}" target="_blank" rel="noopener" id="formLink"><b>here</b></a> so we can create your custom platform.</p>
+  return `<div class="card bcf"><p class="bcfs">Getting BinCloud? Define your vessels <a href="${SETUP_FORM}" target="_blank" rel="noopener"><b>here</b></a> so we can create your custom platform.</p>
     <div class="bcf2"><span class="bcfor">Or, email the BinCloud form to</span>
-      <input id="f_formEmail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com" aria-label="Email the BinCloud form to">
-      <button class="btn primary" id="formSend">Send</button>
-      <label class="check"><input type="checkbox" data-check="form_done" ${S.checks.form_done?"checked":""}><span>Submitted</span></label></div>
-    <p class="muted" id="formStatus"></p></div>`;
+      <input class="bcemail" type="email" inputmode="email" autocapitalize="off" spellcheck="false" data-job="formEmail" value="${esc(S.job.formEmail||"")}" placeholder="customer@company.com" aria-label="Email the BinCloud form to">
+      <button class="btn primary" data-bcsend>Send</button></div>
+    <p class="muted bcstatus"></p></div>`;
 }
-function sendSetupForm(){
-  const to=(document.getElementById("f_formEmail").value||"").trim(), st=document.getElementById("formStatus");
+function sendSetupForm(btn){
+  const box=btn.closest(".bcf"), to=(box.querySelector(".bcemail").value||"").trim(), st=box.querySelector(".bcstatus");
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)){ st.textContent="Type a valid email address first."; return; }
   S.job.formEmail=to; save();
   const site=[S.job.customer,S.job.site].filter(Boolean).join(" · ");
@@ -3621,7 +3643,9 @@ function bind(){
   const nt=W.querySelector("#notes"); if(nt) nt.oninput=()=>{ S.notes=nt.value; save(); };
   const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
-  const fs=W.querySelector("#formSend"); if(fs) fs.onclick=sendSetupForm;
+  document.querySelectorAll("[data-bcsend]").forEach(b=>b.onclick=()=>sendSetupForm(b));
+  document.querySelectorAll("#stepNav .bcemail").forEach(el=>el.oninput=()=>{ S.job.formEmail=el.value; save(); });
+  document.querySelectorAll("#stepNav [data-check]").forEach(el=>el.onchange=()=>{ S.checks[el.dataset.check]=el.checked; save(); });
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
   W.querySelectorAll("[data-guide]").forEach(a=>a.onclick=e=>{ track("setup_open",{guide:a.dataset.guide});
     if(a.dataset.pdf){ e.preventDefault(); openPdf(a.dataset.pdf,a.dataset.pdfname||"Setup guide"); } });
@@ -3648,6 +3672,9 @@ function bind(){
   W.querySelectorAll("[data-opensetup]").forEach(b=>b.onclick=()=>openSetup(b.dataset.opensetup));
   const mb=W.querySelector("#mailBtn2"); if(mb) mb.onclick=openMail;
   W.querySelectorAll("[data-check]").forEach(el=>el.onchange=()=>{S.checks[el.dataset.check]=el.checked; save(); track("check",{k:el.dataset.check,v:el.checked});});
+  W.querySelectorAll("[data-stepdone]").forEach(el=>el.onchange=()=>{ const K=STEPKEYS[el.dataset.stepdone]||{keys:[],sens:[]};
+    K.keys.forEach(k=>S.checks[k]=el.checked); K.sens.forEach(id=>{ const x=S.sensors.find(z=>z.id===id); if(x) x.configured=el.checked; });
+    save(); track("step_done",{step:el.dataset.stepdone,v:el.checked}); });
   const rb=W.querySelector("#resetBtn"); if(rb) rb.onclick=()=>askNew(false);
   const nx=W.querySelector("#nextInstall"); if(nx) nx.onclick=()=>askNew(false);
   const pb=W.querySelector("#printBtn2"); if(pb) pb.onclick=doPrint;
