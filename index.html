@@ -1,4 +1,4 @@
-<!-- Version 94 — BST Installer App -->
+<!-- Version 95 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -536,7 +536,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "94"
+  APP_VERSION: "95"
 };
 
 /* =========================================================
@@ -2989,7 +2989,9 @@ function rDone(){
     <div class="row" style="margin-top:8px"><button class="btn ghost sm" id="micBtn">🎤 Speak a note</button><span class="muted" id="micStatus" style="font-size:13px"></span></div>
   </div>
   <button class="btn ghost" style="width:100%;margin-bottom:10px" id="previewReport">Preview the report</button>
-  <button class="btn ghost" style="width:100%" id="nextInstall">+ Start next install</button>`;
+  <button class="btn ghost" style="width:100%;margin-bottom:10px" id="nextInstall">+ Start next install</button>
+  <button class="btn primary" style="width:100%" id="qsgBtn">Build the quick start guide for this install (PDF)</button>
+  <p class="muted" id="qsgStatus" style="margin:6px 0 0;font-size:13px;text-align:center"></p>`;
 }
 
 /* Voice notes: the browser's speech recognition where available; otherwise the keyboard's own mic works too */
@@ -3122,6 +3124,113 @@ function ovAskLater(){ clearTimeout(ovAskT); ovAskT=setTimeout(()=>{
 function closeOverview(){ clearTimeout(ovAskT); document.getElementById("ovAsk").classList.add("hidden");
   document.getElementById("ovsheet").classList.add("hidden"); document.body.style.overflow=""; }
 
+/* ---------- Quick start guide for this install: every step, the setup guides, the wire diagram and the wire landings, as one PDF ---------- */
+function stepBlocks(html){   // turn a step's screen into printable blocks, in order
+  const d=new DOMParser().parseFromString(`<div>${html}</div>`,"text/html"), out=[];
+  const txt=e=>e.textContent.replace(/\s+/g," ").trim();
+  const walk=el=>{ for(const c of el.children){
+    if(c.matches("script,style,button,input,select,textarea,iframe,datalist,img,.zbox,.noprint,.gnav,.sscount,.ssarr,.ver,.stepdone,.vrow,.qty,.tiles,.protos,.ghlink,.mobonly")) continue;
+    if(c.matches(".card") && c.querySelector(".zbox")){ out.push({t:"note",x:"Wire it as shown in the System wire diagram (page 2) and the wire landings, terminal by terminal (page 3)."}); continue; }   // the diagram has its own page
+    if(c.matches("label.check")){ const x=txt(c); if(x) out.push({t:"todo",x}); continue; }
+    if(c.matches(".ssl")){ const G=SSL[c.id]; if(G) out.push({t:"guide",G}); else if(c.querySelector("figure.aslide")) [...c.querySelectorAll("figure.aslide")].forEach(f=>{ const sv=f.querySelector("svg");
+        out.push({t:"h4",x:txt(f.querySelector("figcaption>b")||f)}); if(sv) out.push({t:"svg",x:sv.outerHTML}); f.querySelectorAll("li").forEach(l=>out.push({t:"li",x:txt(l)})); }); continue; }
+    const tag=c.tagName;
+    if(/^H[1-4]$/.test(tag)){ const x=txt(c); if(x) out.push({t:tag==="H2"?"h2":tag==="H3"?"h3":"h4",x}); continue; }
+    if(tag==="svg"){ const m=(c.getAttribute("viewBox")||"").split(/\s+/); if(+m[2]>=200) out.push({t:"svg",x:c.outerHTML}); continue; }
+    if(tag==="TABLE"){ c.querySelectorAll("tr").forEach(r=>{ const x=[...r.children].map(txt).filter(Boolean).join("  —  "); if(x) out.push({t:"row",x,head:!!r.querySelector("th")}); }); continue; }
+    if(tag==="SUMMARY"){ out.push({t:"h4",x:txt(c)}); continue; }
+    if(tag==="LI"){ out.push({t:"li",x:txt(c)}); continue; }
+    if(tag==="P"||c.matches(".todo,.callout,.sub")){ const x=txt(c); if(x) out.push({t:c.matches(".todo")?"todo":c.matches(".callout")?"note":"p",x}); continue; }
+    walk(c); } };
+  walk(d.body.firstElementChild); return out;
+}
+async function quickStartPDF(){
+  const PW=1275, PH=1650, M=70, pages=[]; let cv,x,y;
+  const title=`Quick start guide${S.job.site||S.job.customer?" · "+[S.job.customer,S.job.site].filter(Boolean).join(", "):""}`;
+  const foot=()=>{ x.fillStyle="#6b7a8c"; x.font="17px system-ui,Arial"; x.textAlign="left"; x.fillText(title,M,PH-36); x.textAlign="right"; x.fillText(`Page ${pages.length} · BST Installer v${CONFIG.APP_VERSION}`,PW-M,PH-36); x.textAlign="left"; };
+  const page=()=>{ if(cv) foot(); cv=document.createElement("canvas"); cv.width=PW; cv.height=PH; x=cv.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,PW,PH); y=M; pages.push(cv); };
+  const room=h=>{ if(y+h>PH-M-40) page(); };
+  const lines=(t,maxW,font)=>{ x.font=font; const out=[]; let line=""; String(t).split(" ").forEach(w=>{ const tt=line?line+" "+w:w; if(x.measureText(tt).width>maxW&&line){ out.push(line); line=w; } else line=tt; }); if(line) out.push(line); return out; };
+  const text=(t,{xx=M,w=PW-2*M,font="22px system-ui,Arial",color="#14202e",lh=31,bullet=null,gap=6}={})=>{ const L=lines(t,w-(bullet?34:0),font); room(L.length*lh+gap);
+    if(bullet){ x.fillStyle=bullet; x.beginPath(); x.arc(xx+10,y+lh/2-3,6,0,Math.PI*2); x.fill(); }
+    x.font=font; x.fillStyle=color; L.forEach(l=>{ x.fillText(l,xx+(bullet?34:0),y+lh-9); y+=lh; }); y+=gap; };
+  const head=(t,lvl)=>{ const f={h1:["bold 40px",56,"#14202e"],h2:["bold 32px",46,"#14202e"],h3:["bold 26px",38,"#14202e"],h4:["bold 23px",34,"#c2410c"]}[lvl];
+    room(f[1]+60); if(lvl!=="h4") y+=10; text(t,{font:f[0]+" system-ui,Arial",lh:f[1],color:f[2],gap:4}); };
+  const drawSVG=async(svg,maxW,maxH)=>{ try{ const {im,w,h}=await svgImage(svg); const sc=Math.min(maxW/w,maxH/h,2.2); room(h*sc+16); x.drawImage(im,M+(PW-2*M-w*sc)/2,y,w*sc,h*sc); y+=h*sc+16; }catch(e){} };
+  const guide=async G=>{   // setup guide slides, 3 across: picture, step, short instructions
+    const cols=3, gw=(PW-2*M-2*24)/cols; let N=G.steps.filter(z=>z.kind==="step").length, k=0, rowH=0, col=0;
+    for(const z of G.steps){ const n=z.kind==="step"?++k:0;
+      let im=null; try{ im=await loadImg(z.img); }catch(e){}
+      const ih=im?Math.min(300,gw*im.height/im.width):0, iw=im?ih*im.width/im.height:0;
+      const hd=z.kind==="step"?`Step ${n}/${N}: ${z.title}`:z.kind==="tip"?`Tip: ${z.title}`:z.title;
+      const L1=lines(hd,gw-8,"bold 19px system-ui,Arial"), L2=[].concat(...z.lines.map(l=>lines("• "+l,gw-8,"16px system-ui,Arial")));
+      const cellH=ih+12+L1.length*24+L2.length*21+(z.done?24:0)+16;
+      if(col===0){ room(cellH); rowH=0; }
+      const cx=M+col*(gw+24), cy=y;
+      if(im){ x.strokeStyle="#5b5fc7"; x.lineWidth=2; x.strokeRect(cx+(gw-iw)/2-1,cy-1,iw+2,ih+2); x.drawImage(im,cx+(gw-iw)/2,cy,iw,ih); }
+      let yy=cy+ih+12; x.fillStyle="#3a46b8"; x.font="bold 19px system-ui,Arial"; L1.forEach(l=>{ x.fillText(l,cx+4,yy+18); yy+=24; });
+      x.fillStyle="#14202e"; x.font="16px system-ui,Arial"; L2.forEach(l=>{ x.fillText(l,cx+4,yy+16); yy+=21; });
+      if(z.done){ x.fillStyle="#1f9d55"; x.font="bold 16px system-ui,Arial"; x.fillText("✓ "+z.done.slice(0,60),cx+4,yy+16); }
+      rowH=Math.max(rowH,cellH); col++;
+      if(col===cols){ col=0; y+=rowH; } }
+    if(col) y+=rowH; y+=10; };
+  // ---- cover ----
+  page();
+  try{ const lg=await loadImg("BST_Logo.png"); x.drawImage(lg,M,y,160,160*lg.height/lg.width); }catch(e){}
+  y+=20; x.fillStyle="#c8102e"; x.fillRect(M,y+150,PW-2*M,5); y+=180;
+  head("Quick start guide for this install","h1");
+  text([S.job.customer,S.job.site].filter(Boolean).join("  ·  ")||"Site not named",{font:"bold 26px system-ui,Arial"});
+  text(`Prepared ${new Date().toLocaleDateString()}${S.job.installerEmail?" by "+S.job.installerEmail:""}`,{color:"#3a4a5c"});
+  head("What's in the order","h3");
+  PRODUCTS.filter(p=>q(p.sku)).forEach(p=>text(`${q(p.sku)} × ${p.name} ${p.variant||""}`,{bullet:"#f28c1b"}));
+  if(S.sensors.length){ head("Bins and sensors","h3"); S.sensors.forEach((z,i)=>text(`${esc(z.vessel)||"Bin "+(i+1)}: ${P[z.sku].name} ${P[z.sku].variant||""}`.replace(/&amp;/g,"&"),{bullet:"#3a46b8"})); }
+  head("Contents","h3");
+  ["System wire diagram","Wire landings, terminal by terminal",...STEPS.filter(z=>!["start","order","confirm","done"].includes(z.id)).map(z=>z.title),"Top installation problems to avoid"].forEach((t,i)=>text(`${i+1}. ${t}`));
+  // ---- wire diagram ----
+  page(); head("System wire diagram","h2");
+  { const {im,w,h}=await svgImage(systemDevSVG(true)); const maxW=PW-2*M, maxH=PH-y-M-50, sc=Math.min(maxW/w,maxH/h); x.drawImage(im,M+(maxW-w*sc)/2,y,w*sc,h*sc); y+=h*sc+10; }
+  // ---- wire landings ----
+  page(); head("Wire landings, terminal by terminal","h2");
+  deviceLandings().forEach(([name,rows])=>{ head(name,"h4"); rows.forEach(r=>text(`${r.t}  —  ${r.color||"color not set"}  —  ${r.to}`,{font:"20px system-ui,Arial",lh:28,gap:2,bullet:"#9aa1a8"})); y+=6; });
+  // ---- every install step ----
+  const SK=S.step;
+  for(const st of STEPS.filter(z=>!["start","order","confirm","done"].includes(z.id))){
+    page(); head(st.title,"h2");
+    for(const b of stepBlocks(st.render())){
+      if(b.t==="guide") await guide(b.G);
+      else if(b.t==="svg") await drawSVG(b.x,PW-2*M,520);
+      else if(b.t==="h2") { if(b.x!==st.title) head(b.x,"h3"); }
+      else if(b.t==="h3"||b.t==="h4") head(b.x,b.t);
+      else if(b.t==="li") text(b.x,{bullet:"#f28c1b"});
+      else if(b.t==="todo") text(b.x,{bullet:"#1f9d55"});
+      else if(b.t==="note") text(b.x,{color:"#8a3b00",font:"italic 22px system-ui,Arial"});
+      else if(b.t==="row") text(b.x,{font:(b.head?"bold ":"")+"20px system-ui,Arial",lh:28,gap:2});
+      else text(b.x);
+    }
+  }
+  S.step=SK;
+  // ---- problems to avoid ----
+  page(); head("Top installation problems to avoid","h2");
+  PROBLEMS.forEach((p,i)=>{ text(`${i+1}. ${p[0]}`,{font:"bold 24px system-ui,Arial"}); text(p[1],{xx:M+30,w:PW-2*M-30}); });
+  try{ const li=await loadImg(LOS_IMG), lw=PW-2*M; room(lw*li.height/li.width); x.drawImage(li,M,y,lw,lw*li.height/li.width); y+=lw*li.height/li.width+20; }catch(e){}
+  text(`BinCloud setup form: ${SETUP_FORM}`,{color:"#3a4a5c",font:"20px system-ui,Arial"});
+  foot();
+  const out=[];
+  for(const c of pages){ const jb=await new Promise(r=>c.toBlob(r,"image/jpeg",0.85)); out.push({w:c.width,h:c.height,jpg:new Uint8Array(await jb.arrayBuffer())}); }
+  return buildPDF(out);
+}
+async function buildQuickStart(btn){
+  const st=document.getElementById("qsgStatus"); btn.disabled=true; st.textContent="Building the guide… this takes a few seconds.";
+  try{ const blob=await quickStartPDF(), name=`Quick Start Guide - ${(S.job.site||S.job.customer||"BinMaster").replace(/[^\w\- ]+/g,"").trim()}.pdf`;
+    const file=new File([blob],name,{type:"application/pdf"});
+    if(navigator.share && navigator.canShare && navigator.canShare({files:[file]}) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){
+      try{ await navigator.share({title:name.replace(/\.pdf$/,""),files:[file]}); st.textContent="Guide ready ✓"; }
+      catch(e){ if(e.name!=="AbortError"){ saveBlob(blob,name); st.textContent="Guide saved to your downloads ✓"; } else st.textContent=""; } }
+    else { saveBlob(blob,name); st.textContent="Guide saved to your downloads ✓"; }
+    track("quickstart_pdf",{pages:"ok"}); }
+  catch(e){ st.textContent="Couldn't build the guide ("+(e&&e.message||e)+")."; track("quickstart_pdf_fail",{msg:String(e&&e.message||e)}); }
+  btn.disabled=false;
+}
 /* Minimal PDF writer: each page is one JPEG on an 8.5 × 11 in (612 × 792 pt) page */
 function buildPDF(pages){
   const enc=new TextEncoder(), parts=[], offs=[]; let len=0;
@@ -3644,6 +3753,7 @@ function bind(){
   const mic=W.querySelector("#micBtn"); if(mic) mic.onclick=dictate;
   const gc=W.querySelector("#goConfigure"); if(gc) gc.onclick=()=>go(S.step+1);
   document.querySelectorAll("[data-bcsend]").forEach(b=>b.onclick=()=>sendSetupForm(b));
+  const qb=W.querySelector("#qsgBtn"); if(qb) qb.onclick=()=>buildQuickStart(qb);
   document.querySelectorAll("#stepNav .bcemail").forEach(el=>el.oninput=()=>{ S.job.formEmail=el.value; save(); });
   document.querySelectorAll("#stepNav [data-check]").forEach(el=>el.onchange=()=>{ S.checks[el.dataset.check]=el.checked; save(); });
   const fl=W.querySelector("#formLink"); if(fl) fl.onclick=()=>track("setup_form_open");
