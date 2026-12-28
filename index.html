@@ -1,4 +1,4 @@
-<!-- Version 95 — BST Installer App -->
+<!-- Version 97 — BST Installer App -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -536,7 +536,7 @@ const CONFIG = {
   // Email: set true after deploying supabase/functions/send-guide (see README in that file).
   // If false or the send fails, the app falls back to the phone's mail app (text only).
   EMAIL_ENABLED: false,
-  APP_VERSION: "95"
+  APP_VERSION: "97"
 };
 
 /* =========================================================
@@ -2974,6 +2974,24 @@ function verifyItems(){
   if(!v.length) v.push(["Sensors configured (0 of 0)", false]);
   return v;
 }
+/* the final check for the quick start guide: what must be working before the installer leaves, for this order */
+function verifyChecks(){
+  const out=[], R=S.sensors.filter(z=>P[z.sku].family!=="bintrac"), fam=f=>S.sensors.some(z=>P[z.sku].family===f);
+  const proto=p=>R.some(z=>P[z.sku].proto===p);
+  out.push(["Power and wiring",["Power is on at every device and the power lights are lit.","Every wire is landed per the System wire diagram, terminals tight, shields grounded at one end only.","Every cable gland is tight, unused holes are plugged, and every cover is closed and sealed.","Cables are routed down and away (drip loop) where they enter each box."]]);
+  if(R.length){ const it=["Every sensor reads the distance you measured with a tape or laser (fill in the table below).","Every sensor's level moves the right way when material is added or taken out, if you can test it."];
+    if(proto("hart")) it.push("HART: every sensor on the loop has its own address (1 to 63) and every one answers.");
+    if(proto("modbus")) it.push("Modbus: every sensor has its own address and every one answers on the RS-485 line.");
+    if(proto("analog")) it.push("4-20 mA: the PLC or display shows the same level as the sensor (about 4 mA empty, 20 mA full).");
+    out.push(["Sensors",it]); }
+  if(fam("bintrac")) out.push(["BinTrac",["Every leg is lifted and anchored, and every bracket clears the pad.","Every enabled bin (A to D) shows on the BT260; disabled letters are off.","With the bin empty, each bin reads 0 after zeroing.","Each bin's weight goes up when material or a known weight is added."]]);
+  if(has("c100")||has("c50")) out.push(["Display",["The C-100 / C-50 shows every bin by name, with the same reading as the sensor."]]);
+  if(has("ltx")){ const it=["The GTX is online: its status light shows it is connected.","Every bin shows in BinCloud with the right name and a reading that matches the sensor."];
+    if(q("ltx_remote")) it.push("Every LTX-Remote is talking to the GTX over LoRa (antennas on, line of sight).");
+    out.push(["BinCloud",it]); }
+  out.push(["Before you leave",["The BinCloud setup form is sent with every bin's dimensions.","Photos of every sensor, box and wiring are taken in the app.","The installer report is sent from the Finish & report page.","The customer has seen the readings and knows who to call."]]);
+  return out;
+}
 function rDone(){
   const v=verifyItems(), ok=v.filter(x=>x[1]).length;
   return `
@@ -3130,7 +3148,7 @@ function stepBlocks(html){   // turn a step's screen into printable blocks, in o
   const txt=e=>e.textContent.replace(/\s+/g," ").trim();
   const walk=el=>{ for(const c of el.children){
     if(c.matches("script,style,button,input,select,textarea,iframe,datalist,img,.zbox,.noprint,.gnav,.sscount,.ssarr,.ver,.stepdone,.vrow,.qty,.tiles,.protos,.ghlink,.mobonly")) continue;
-    if(c.matches(".card") && c.querySelector(".zbox")){ out.push({t:"note",x:"Wire it as shown in the System wire diagram (page 2) and the wire landings, terminal by terminal (page 3)."}); continue; }   // the diagram has its own page
+    if(c.matches(".card") && c.querySelector(".zbox")){ out.push({t:"note",x:"Wire it as shown in the System wire diagram (page 2)."}); continue; }   // the diagram has its own page
     if(c.matches("label.check")){ const x=txt(c); if(x) out.push({t:"todo",x}); continue; }
     if(c.matches(".ssl")){ const G=SSL[c.id]; if(G) out.push({t:"guide",G}); else if(c.querySelector("figure.aslide")) [...c.querySelectorAll("figure.aslide")].forEach(f=>{ const sv=f.querySelector("svg");
         out.push({t:"h4",x:txt(f.querySelector("figcaption>b")||f)}); if(sv) out.push({t:"svg",x:sv.outerHTML}); f.querySelectorAll("li").forEach(l=>out.push({t:"li",x:txt(l)})); }); continue; }
@@ -3142,11 +3160,13 @@ function stepBlocks(html){   // turn a step's screen into printable blocks, in o
     if(tag==="LI"){ out.push({t:"li",x:txt(c)}); continue; }
     if(tag==="P"||c.matches(".todo,.callout,.sub")){ const x=txt(c); if(x) out.push({t:c.matches(".todo")?"todo":c.matches(".callout")?"note":"p",x}); continue; }
     walk(c); } };
-  walk(d.body.firstElementChild); return out;
+  walk(d.body.firstElementChild);
+  const drop=/^(Want a step-by-step illustration|Every product on one drawing|Top 3 installation problems)/i;   // app-only prompts; the problems have their own page
+  return out.filter(b=>!(b.x&&drop.test(b.x)));
 }
 async function quickStartPDF(){
   const PW=1275, PH=1650, M=70, pages=[]; let cv,x,y;
-  const title=`Quick start guide${S.job.site||S.job.customer?" · "+[S.job.customer,S.job.site].filter(Boolean).join(", "):""}`;
+  const title="Quick start guide";
   const foot=()=>{ x.fillStyle="#6b7a8c"; x.font="17px system-ui,Arial"; x.textAlign="left"; x.fillText(title,M,PH-36); x.textAlign="right"; x.fillText(`Page ${pages.length} · BST Installer v${CONFIG.APP_VERSION}`,PW-M,PH-36); x.textAlign="left"; };
   const page=()=>{ if(cv) foot(); cv=document.createElement("canvas"); cv.width=PW; cv.height=PH; x=cv.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,PW,PH); y=M; pages.push(cv); };
   const room=h=>{ if(y+h>PH-M-40) page(); };
@@ -3158,19 +3178,20 @@ async function quickStartPDF(){
     room(f[1]+60); if(lvl!=="h4") y+=10; text(t,{font:f[0]+" system-ui,Arial",lh:f[1],color:f[2],gap:4}); };
   const drawSVG=async(svg,maxW,maxH)=>{ try{ const {im,w,h}=await svgImage(svg); const sc=Math.min(maxW/w,maxH/h,2.2); room(h*sc+16); x.drawImage(im,M+(PW-2*M-w*sc)/2,y,w*sc,h*sc); y+=h*sc+16; }catch(e){} };
   const guide=async G=>{   // setup guide slides, 3 across: picture, step, short instructions
-    const cols=3, gw=(PW-2*M-2*24)/cols; let N=G.steps.filter(z=>z.kind==="step").length, k=0, rowH=0, col=0;
+    fixGuide(G); const cols=3, gw=(PW-2*M-2*24)/cols; let k=0, rowH=0, col=0;
     for(const z of G.steps){ const n=z.kind==="step"?++k:0;
       let im=null; try{ im=await loadImg(z.img); }catch(e){}
       const ih=im?Math.min(300,gw*im.height/im.width):0, iw=im?ih*im.width/im.height:0;
-      const hd=z.kind==="step"?`Step ${n}/${N}: ${z.title}`:z.kind==="tip"?`Tip: ${z.title}`:z.title;
+      const hd=z.kind==="step"?`Step ${n}: ${z.title}`:z.kind==="tip"?`Tip: ${z.title}`:z.title;
       const L1=lines(hd,gw-8,"bold 19px system-ui,Arial"), L2=[].concat(...z.lines.map(l=>lines("• "+l,gw-8,"16px system-ui,Arial")));
-      const cellH=ih+12+L1.length*24+L2.length*21+(z.done?24:0)+16;
+      const L3=z.done?lines("✓ "+z.done,gw-8,"bold 16px system-ui,Arial"):[];
+      const cellH=ih+12+L1.length*24+L2.length*21+L3.length*21+16;
       if(col===0){ room(cellH); rowH=0; }
       const cx=M+col*(gw+24), cy=y;
       if(im){ x.strokeStyle="#5b5fc7"; x.lineWidth=2; x.strokeRect(cx+(gw-iw)/2-1,cy-1,iw+2,ih+2); x.drawImage(im,cx+(gw-iw)/2,cy,iw,ih); }
       let yy=cy+ih+12; x.fillStyle="#3a46b8"; x.font="bold 19px system-ui,Arial"; L1.forEach(l=>{ x.fillText(l,cx+4,yy+18); yy+=24; });
       x.fillStyle="#14202e"; x.font="16px system-ui,Arial"; L2.forEach(l=>{ x.fillText(l,cx+4,yy+16); yy+=21; });
-      if(z.done){ x.fillStyle="#1f9d55"; x.font="bold 16px system-ui,Arial"; x.fillText("✓ "+z.done.slice(0,60),cx+4,yy+16); }
+      x.fillStyle="#1f9d55"; x.font="bold 16px system-ui,Arial"; L3.forEach(l=>{ x.fillText(l,cx+4,yy+16); yy+=21; });
       rowH=Math.max(rowH,cellH); col++;
       if(col===cols){ col=0; y+=rowH; } }
     if(col) y+=rowH; y+=10; };
@@ -3178,20 +3199,13 @@ async function quickStartPDF(){
   page();
   try{ const lg=await loadImg("BST_Logo.png"); x.drawImage(lg,M,y,160,160*lg.height/lg.width); }catch(e){}
   y+=20; x.fillStyle="#c8102e"; x.fillRect(M,y+150,PW-2*M,5); y+=180;
-  head("Quick start guide for this install","h1");
-  text([S.job.customer,S.job.site].filter(Boolean).join("  ·  ")||"Site not named",{font:"bold 26px system-ui,Arial"});
-  text(`Prepared ${new Date().toLocaleDateString()}${S.job.installerEmail?" by "+S.job.installerEmail:""}`,{color:"#3a4a5c"});
-  head("What's in the order","h3");
-  PRODUCTS.filter(p=>q(p.sku)).forEach(p=>text(`${q(p.sku)} × ${p.name} ${p.variant||""}`,{bullet:"#f28c1b"}));
+  head("QUICK START GUIDE FOR","h1");
+  PRODUCTS.filter(p=>q(p.sku)).forEach(p=>text(`${q(p.sku)} × ${p.name} ${p.variant||""}`,{bullet:"#f28c1b",font:"bold 28px system-ui,Arial",lh:40}));
+  y+=14; text(`Prepared ${new Date().toLocaleDateString()}${S.job.installerEmail?" by "+S.job.installerEmail:""}`,{color:"#3a4a5c"});
   if(S.sensors.length){ head("Bins and sensors","h3"); S.sensors.forEach((z,i)=>text(`${esc(z.vessel)||"Bin "+(i+1)}: ${P[z.sku].name} ${P[z.sku].variant||""}`.replace(/&amp;/g,"&"),{bullet:"#3a46b8"})); }
-  head("Contents","h3");
-  ["System wire diagram","Wire landings, terminal by terminal",...STEPS.filter(z=>!["start","order","confirm","done"].includes(z.id)).map(z=>z.title),"Top installation problems to avoid"].forEach((t,i)=>text(`${i+1}. ${t}`));
   // ---- wire diagram ----
   page(); head("System wire diagram","h2");
   { const {im,w,h}=await svgImage(systemDevSVG(true)); const maxW=PW-2*M, maxH=PH-y-M-50, sc=Math.min(maxW/w,maxH/h); x.drawImage(im,M+(maxW-w*sc)/2,y,w*sc,h*sc); y+=h*sc+10; }
-  // ---- wire landings ----
-  page(); head("Wire landings, terminal by terminal","h2");
-  deviceLandings().forEach(([name,rows])=>{ head(name,"h4"); rows.forEach(r=>text(`${r.t}  —  ${r.color||"color not set"}  —  ${r.to}`,{font:"20px system-ui,Arial",lh:28,gap:2,bullet:"#9aa1a8"})); y+=6; });
   // ---- every install step ----
   const SK=S.step;
   for(const st of STEPS.filter(z=>!["start","order","confirm","done"].includes(z.id))){
@@ -3209,6 +3223,24 @@ async function quickStartPDF(){
     }
   }
   S.step=SK;
+  // ---- verify everything is working ----
+  page(); head("Verify everything is working","h2");
+  text("Do this before you leave the site. Every box should be checked.",{color:"#8a3b00",font:"italic 22px system-ui,Arial"});
+  const box=t=>{ const L=lines(t,PW-2*M-44,"22px system-ui,Arial"); room(L.length*31+8); x.strokeStyle="#14202e"; x.lineWidth=2; x.strokeRect(M+2,y+5,22,22); text(t,{xx:M+44,w:PW-2*M-44,gap:8}); };
+  verifyChecks().forEach(([h,items])=>{ head(h,"h4"); items.forEach(box); y+=4; });
+  const R=S.sensors.filter(z=>P[z.sku].family!=="bintrac"), B=S.sensors.filter(z=>P[z.sku].family==="bintrac");
+  const grid=(hd,cols,rows)=>{ head(hd,"h3"); const W=PW-2*M, cw=cols.map(c=>c[1]*W), rh=44; room(rh*(rows.length+1)+10);
+    let yy=y; x.lineWidth=1.5; x.strokeStyle="#9aa1a8";
+    [cols.map(c=>c[0]),...rows].forEach((r,ri)=>{ let xx=M; if(!ri){ x.fillStyle="#eef1f5"; x.fillRect(M,yy,W,rh); }
+      r.forEach((c,ci)=>{ x.strokeRect(xx,yy,cw[ci],rh); x.fillStyle="#14202e"; x.font=(ri?"":"bold ")+"19px system-ui,Arial"; x.fillText(String(c),xx+8,yy+28,cw[ci]-14); xx+=cw[ci]; }); yy+=rh; });
+    y=yy+16; };
+  if(R.length) grid("Readings: each sensor against a tape or laser",[["Bin",.24],["Sensor",.2],["Measured distance",.19],["Sensor reading",.19],["OK",.18]],
+    R.map((z,i)=>[z.vessel||"Bin "+(S.sensors.indexOf(z)+1),`${P[z.sku].name} ${P[z.sku].variant||""}`,"","",""]));
+  if(B.length) grid("Readings: each BinTrac bin",[["Bin",.24],["BT260 / letter",.2],["Empty (zeroed)",.19],["After fill or test weight",.19],["OK",.18]],
+    B.map(z=>{ const b=btOf(z); return [z.vessel||"Bin "+(S.sensors.indexOf(z)+1),b?`${btPlan().bts.length>1?"BT260 #"+(b.i+1):"BT260"} · ${btLetter(z)}`:"","","",""]; }));
+  room(170); y+=20; x.strokeStyle="#14202e"; x.lineWidth=1.5;
+  [["Installer",M],["Date",M+(PW-2*M)*0.62]].forEach(([t,xx])=>{ x.beginPath(); x.moveTo(xx,y+50); x.lineTo(xx+(t==="Date"?(PW-2*M)*0.38:(PW-2*M)*0.56),y+50); x.stroke(); x.fillStyle="#3a4a5c"; x.font="18px system-ui,Arial"; x.fillText(t,xx,y+74); });
+  y+=90; x.beginPath(); x.moveTo(M,y+50); x.lineTo(PW-M,y+50); x.stroke(); x.fillText("Customer sign-off",M,y+74); y+=90;
   // ---- problems to avoid ----
   page(); head("Top installation problems to avoid","h2");
   PROBLEMS.forEach((p,i)=>{ text(`${i+1}. ${p[0]}`,{font:"bold 24px system-ui,Arial"}); text(p[1],{xx:M+30,w:PW-2*M-30}); });
@@ -3221,7 +3253,7 @@ async function quickStartPDF(){
 }
 async function buildQuickStart(btn){
   const st=document.getElementById("qsgStatus"); btn.disabled=true; st.textContent="Building the guide… this takes a few seconds.";
-  try{ const blob=await quickStartPDF(), name=`Quick Start Guide - ${(S.job.site||S.job.customer||"BinMaster").replace(/[^\w\- ]+/g,"").trim()}.pdf`;
+  try{ const blob=await quickStartPDF(), name=`Quick Start Guide ${new Date().toISOString().slice(0,10)}.pdf`;
     const file=new File([blob],name,{type:"application/pdf"});
     if(navigator.share && navigator.canShare && navigator.canShare({files:[file]}) && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)){
       try{ await navigator.share({title:name.replace(/\.pdf$/,""),files:[file]}); st.textContent="Guide ready ✓"; }
@@ -3397,11 +3429,18 @@ function doPrint(){ track("print_guide",{sensors:S.sensors.length}); const m=S.m
 const GPAGES={};   // url -> [jpeg data URLs]
 /* step slider: one phone screen per step with its instructions, built from the setup PDFs (guides/guides.js) */
 const SSL={};   // slider id -> guide, for the enlarged view
-function stepHead(G,i){ const x=G.steps[i], N=G.steps.filter(y=>y.kind==="step").length, n=G.steps.slice(0,i+1).filter(y=>y.kind==="step").length;
-  return x.kind==="step"?[`Step ${n}/${N}`,x.title]:x.kind==="tip"?["💡 Tip",x.title]:["✔ Start",x.title]; }
+/* "Edit the address" + "Enter the address" become one step: the picture of the address field, no keypad picture */
+function fixGuide(G){ if(!G||G._fixed) return G; const out=[];
+  G.steps.forEach(z=>{ const p=out[out.length-1];
+    if(p&&p.kind==="step"&&z.kind==="step"&&/^edit the/i.test(p.title)&&/^(enter|set) the/i.test(z.title)){
+      out[out.length-1]={...p,title:z.title,lines:[p.lines[0]||"",...z.lines].filter(Boolean),done:z.done||p.done}; }
+    else out.push(z); });
+  G.steps=out; G._fixed=true; return G; }
+function stepHead(G,i){ fixGuide(G); const x=G.steps[i], n=G.steps.slice(0,i+1).filter(y=>y.kind==="step").length;
+  return x.kind==="step"?[`Step ${n}`,x.title]:x.kind==="tip"?["💡 Tip",x.title]:["✔ Start",x.title]; }
 const ssId=url=>"ss"+Math.abs([...url].reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7));
 function stepSlider(url,G){
-  const id=ssId(url); SSL[id]=G;
+  fixGuide(G); const id=ssId(url); SSL[id]=G;
   const slides=G.steps.map((x,i)=>{ const [a,b]=stepHead(G,i);
     return `<button class="sslide ${x.kind}" data-sstep="${id}:${i}" aria-label="${esc(a+": "+b)}">
       <div class="sframe"><img src="${x.img}" alt="" loading="lazy"></div>
